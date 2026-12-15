@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ingresar — Raíces y Hallazgos de Bolivia</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body class="min-h-screen">
+
+  <!-- Pantalla dividida: izquierda imagen, derecha formulario -->
+  <div class="grid md:grid-cols-2 min-h-screen">
+
+    <!-- ===== LADO IZQUIERDO: imagen patrimonial + cita editorial ===== -->
+    <section class="relative hidden md:flex items-end bg-[#0F0F0F] text-white p-12 overflow-hidden">
+      <img src="https://loremflickr.com/1000/1200/bolivia,andes,ruins?lock=30" alt="Patrimonio andino de Bolivia"
+           class="absolute inset-0 w-full h-full object-cover opacity-70">
+      <div class="absolute inset-0 bg-gradient-to-t from-[#0F0F0F] via-[#0F0F0F]/50 to-transparent"></div>
+      <div class="relative">
+        <div class="linea-dorada mb-6"></div>
+        <blockquote class="fuente-cita italic text-3xl leading-snug max-w-md">
+          «Un pueblo que conoce sus raíces camina con paso firme hacia su futuro.»
+        </blockquote>
+        <p class="text-[#C5A059] uppercase tracking-[.3em] text-xs mt-6">Raíces y Hallazgos de Bolivia</p>
+      </div>
+    </section>
+
+    <!-- ===== LADO DERECHO: formulario sobre marfil ===== -->
+    <section class="bg-[#FAF8F5] flex items-center justify-center p-8">
+      <div class="w-full max-w-md">
+        <a href="index.html" class="text-sm text-[#5C5852] hover:text-[#9E7B36]"><i class="bi bi-arrow-left"></i> Volver a la galería</a>
+
+        <h1 class="fuente-titulo text-4xl mt-8">Bienvenido</h1>
+        <div class="linea-dorada my-4"></div>
+        <p class="text-[#5C5852] text-sm mb-8">Ingresa para guardar tu recorrido y comentar los hallazgos.</p>
+
+        <!-- Formulario de acceso (la validación la hace js/auth.js) -->
+        <form id="formLogin" class="space-y-6" novalidate>
+          <div>
+            <label for="loginEmail" class="text-xs uppercase tracking-widest text-[#5C5852]">Correo electrónico</label>
+            <input id="loginEmail" type="email" autocomplete="username" required class="input-login">
+          </div>
+          <div>
+            <label for="loginPassword" class="text-xs uppercase tracking-widest text-[#5C5852]">Contraseña</label>
+            <div class="relative">
+              <input id="loginPassword" type="password" autocomplete="current-password" required class="input-login pr-10">
+              <!-- Botón mostrar/ocultar contraseña -->
+              <button id="btnTogglePassword" type="button" aria-label="Mostrar u ocultar contraseña"
+                      class="absolute right-0 top-1/2 -translate-y-1/2 text-[#5C5852] hover:text-[#9E7B36]">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Mensaje de error o éxito -->
+          <p id="mensajeLogin" class="text-sm text-red-700 min-h-[1.25rem]" role="alert"></p>
+
+          <button type="submit" class="btn-dorado w-full">Ingresar</button>
+        </form>
+
+        <!-- Tarjeta discreta con credenciales de prueba, generada desde DB_RAICES -->
+        <div class="mt-10 border border-[#E5E0D8] bg-white p-4 text-xs text-[#5C5852]">
+          <p class="uppercase tracking-widest text-[#9E7B36] mb-2"><i class="bi bi-key"></i> Credenciales de prueba</p>
+          <ul id="credencialesPrueba" class="space-y-1"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Scripts en el orden obligatorio -->
+  <script src="js/datos.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/catalogo.js"></script>
+  <script src="js/recorrido.js"></script>
+
+  <!-- Script local: dibuja las credenciales de prueba leyendo DB_RAICES.users -->
+  <script>
+    $(function () {
+      DB_RAICES.users.forEach(function (u) {
+        const estado = u.activo ? u.rol : "cuenta suspendida";
+        $("#credencialesPrueba").append(
+          "<li><span class='text-[#1A1A1A]'>" + u.email + "</span> / " + u.password_hash + " <em>(" + estado + ")</em></li>"
+        );
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+/* =====================================================================
+   css/estilos.css — Estilos personalizados estilo Museo del Louvre
+   ===================================================================== */
+
+/* ---------- Variables de color (paleta del museo) ---------- */
+:root {
+  --negro-museo: #0F0F0F;
+  --marfil: #FAF8F5;
+  --blanco: #FFFFFF;
+  --borde: #E5E0D8;
+  --dorado: #C5A059;
+  --dorado-hover: #9E7B36;
+  --tinta: #1A1A1A;
+  --tinta-2: #5C5852;
+  --transicion: 0.3s ease;
+}
+
+/* ---------- Base del documento ---------- */
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  background: var(--marfil);
+  color: var(--tinta);
+}
+.fuente-titulo { font-family: 'Playfair Display', serif; }
+.fuente-cita   { font-family: 'Cormorant Garamond', serif; }
+
+/* ---------- Línea dorada divisoria ---------- */
+.linea-dorada { width: 64px; height: 2px; background: var(--dorado); }
+
+/* ---------- Botones ---------- */
+.btn-dorado {
+  background: var(--dorado); color: var(--negro-museo);
+  padding: .75rem 1.5rem; font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; font-size: .75rem; border-radius: 0;
+  transition: background var(--transicion), color var(--transicion);
+}
+.btn-dorado:hover { background: var(--dorado-hover); color: #fff; }
+.btn-contorno {
+  border: 1px solid var(--dorado); color: var(--dorado); border-radius: 0;
+  padding: .5rem 1rem; font-size: .75rem; letter-spacing: .08em;
+  text-transform: uppercase; transition: all var(--transicion);
+}
+.btn-contorno:hover { background: var(--dorado); color: var(--negro-museo); }
+
+/* ---------- Barra de exploración ---------- */
+.control-explora {
+  background: var(--blanco); border: 1px solid var(--borde); border-radius: 0;
+  padding: .7rem .9rem; font-size: .875rem; width: 100%;
+  transition: border-color var(--transicion);
+}
+.control-explora:focus { outline: none; border-color: var(--dorado); }
+
+/* ---------- Tarjetas de la galería ---------- */
+.tarjeta-pieza {
+  background: var(--blanco); border: 1px solid var(--borde); border-radius: 0;
+  overflow: hidden; display: flex; flex-direction: column;
+  transition: box-shadow var(--transicion), transform var(--transicion), border-color var(--transicion);
+}
+.tarjeta-pieza:hover {
+  box-shadow: 0 14px 30px rgba(0,0,0,.12); transform: translateY(-4px);
+  border-color: var(--dorado);
+}
+.tarjeta-pieza .marco-imagen { overflow: hidden; aspect-ratio: 4/3; background: #222; }
+.tarjeta-pieza img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease; }
+.tarjeta-pieza:hover img { transform: scale(1.06); }
+
+/* ---------- Etiquetas (chips) ---------- */
+.chip {
+  display: inline-block; border: 1px solid var(--borde); color: var(--tinta-2);
+  font-size: .7rem; padding: .15rem .55rem; letter-spacing: .04em;
+}
+
+/* ---------- Panel lateral "Mi Recorrido" (drawer) ---------- */
+#panelRecorrido {
+  position: fixed; top: 0; right: 0; height: 100%; width: 100%; max-width: 420px;
+  background: var(--marfil); border-left: 2px solid var(--dorado); z-index: 60;
+  transform: translateX(100%); transition: transform .4s ease;
+  display: flex; flex-direction: column;
+}
+#panelRecorrido.abierto { transform: translateX(0); }
+#fondoPanel {
+  position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 55;
+  opacity: 0; pointer-events: none; transition: opacity .3s ease;
+}
+#fondoPanel.visible { opacity: 1; pointer-events: auto; }
+
+/* ---------- Alerta flotante ---------- */
+#alertaSistema {
+  position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+  background: var(--negro-museo); color: #fff; border-left: 4px solid var(--dorado);
+  padding: .9rem 1.4rem; z-index: 90; display: none; font-size: .875rem;
+}
+
+/* ---------- Modal de ficha técnica ---------- */
+#modalFicha {
+  position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.75);
+  display: none; align-items: center; justify-content: center; padding: 1rem;
+}
+#modalFicha.abierto { display: flex; }
+#modalFicha .caja-modal {
+  background: var(--blanco); border: 1px solid var(--borde);
+  max-width: 1000px; width: 100%; max-height: 92vh; overflow-y: auto;
+}
+
+/* ---------- Login ---------- */
+.input-login {
+  width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--tinta-2);
+  padding: .7rem 0; font-size: .95rem; transition: border-color var(--transicion);
+}
+.input-login:focus { outline: none; border-bottom-color: var(--dorado); }
+
+/* ---------- Accesibilidad: foco visible ---------- */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--dorado); outline-offset: 2px;
+}
