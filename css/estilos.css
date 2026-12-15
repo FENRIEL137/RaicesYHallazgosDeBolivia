@@ -57,10 +57,12 @@ body {
   overflow: hidden; display: flex; flex-direction: column;
   transition: box-shadow var(--transicion), transform var(--transicion), border-color var(--transicion);
 }
-.tarjeta-pieza:hover {
+.tarjeta-pieza:hover,
+.tarjeta-activa {
   box-shadow: 0 14px 30px rgba(0,0,0,.12); transform: translateY(-4px);
   border-color: var(--dorado);
 }
+.tarjeta-pieza { cursor: pointer; }
 .tarjeta-pieza .marco-imagen { overflow: hidden; aspect-ratio: 4/3; background: #222; }
 .tarjeta-pieza img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease; }
 .tarjeta-pieza:hover img { transform: scale(1.06); }
