@@ -20,28 +20,8 @@
 </head>
 <body>
 
-  <!-- ================= HEADER OSCURO ================= -->
-  <header class="bg-[#0F0F0F] text-white sticky top-0 z-50 border-b border-[#C5A059]/40">
-    <div class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
-      <!-- Logotipo del museo -->
-      <a href="index.html" class="fuente-titulo text-lg md:text-xl tracking-widest uppercase">
-        Raíces <span class="text-[#C5A059]">&amp;</span> Hallazgos
-      </a>
-
-      <nav class="flex items-center gap-3 md:gap-6 text-sm">
-        <!-- Enlace a la vista dedicada "Mi Recorrido Cultural" (recorrido.html) con contador -->
-        <a id="btnAbrirRecorrido" href="recorrido.html" class="btn-contorno flex items-center gap-2">
-          <i class="bi bi-bookmark-star"></i>
-          <span class="hidden sm:inline">Mi Recorrido Cultural</span>
-          <span id="contadorRecorrido" class="bg-[#C5A059] text-[#0F0F0F] px-2 font-semibold">0</span>
-        </a>
-        <!-- Zona de sesión: la rellena js/auth.js (por defecto, enlace a login) -->
-        <div id="zonaSesionUsuario">
-          <a href="login.html" class="hover:text-[#C5A059] transition"><i class="bi bi-person"></i> Ingresar</a>
-        </div>
-      </nav>
-    </div>
-  </header>
+  <!-- ================= NAVBAR COMPARTIDO (lo inyecta shared/layout.js) ================= -->
+  <div id="navbar-container"></div>
 
   <main>
     <!-- ================= HERO EDITORIAL ================= -->
@@ -110,11 +90,8 @@
     </section>
   </main>
 
-  <!-- ================= PIE DE PÁGINA ================= -->
-  <footer class="bg-[#0F0F0F] text-gray-400 text-sm py-10 text-center border-t border-[#C5A059]/40">
-    <p class="fuente-titulo text-white tracking-widest uppercase mb-2">Raíces y Hallazgos de Bolivia</p>
-    <p>UPDS · Ingeniería de Sistemas · Diseño Web II — Sprint 1</p>
-  </footer>
+  <!-- ================= FOOTER COMPARTIDO (lo inyecta shared/layout.js) ================= -->
+  <div id="footer-container"></div>
 
   <!-- ================= ALERTA FLOTANTE ================= -->
   <div id="alertaSistema" role="alert"></div>
@@ -159,5 +136,7 @@
   <script src="js/auth.js"></script>
   <script src="js/catalogo.js"></script>
   <script src="js/recorrido.js"></script>
+  <!-- layout.js va al final: inyecta navbar/footer y reactiva sesión y contador -->
+  <script src="shared/layout.js"></script>
 </body>
 </html>

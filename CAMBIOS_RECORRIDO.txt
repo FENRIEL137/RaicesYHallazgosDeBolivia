@@ -116,3 +116,49 @@ y exponer helpers seguros en el frontend con JavaScript nativo (`fetch`).
      `obtenerEtiquetasSupabase()`, `obtenerComentariosSupabase()`,
      `crearComentarioSupabase()`, `obtenerUsuariosSupabase()` y
      `obtenerEventosSupabase()`.
+
+
+=====================================================================
+REGISTRO DE CAMBIOS — Navbar y footer compartidos (shared/) estilo Louvre
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-17
+Rama: sprint1-nils
+
+OBJETIVO
+Eliminar el header y footer duplicados en cada página y centralizarlos en
+componentes reutilizables inspirados en https://www.louvre.fr/es.
+
+1) shared/navbar.html (NUEVO)
+   - Franja superior #0F0F0F: izquierda (Buscar y Programación / Eventos),
+     centro (título serif "RAÍCES & HALLAZGOS"), derecha (Mi Recorrido con
+     #contadorRecorrido y #zonaSesionUsuario).
+   - Franja inferior centrada: INICIO, COLECCIÓN, EVENTOS, MI RECORRIDO en
+     mayúsculas con amplio tracking, separada por una línea muy fina.
+   - Los enlaces usan data-href (ruta desde la raíz) y data-nav (sección).
+2) shared/footer.html (NUEVO)
+   - 4 columnas: Identidad cultural, Secciones del portal, Contacto UPDS
+     Cochabamba y Créditos (equipo), con línea dorada y texto legal.
+3) shared/layout.js (NUEVO)
+   - fetch() nativo de navbar.html/footer.html e inyección con jQuery .html()
+     en #navbar-container y #footer-container.
+   - Ruta base: atributo <body data-base-path="../"> o detección automática
+     desde la URL del propio script (funciona en raíz y subcarpetas).
+   - Convierte data-href en href, marca el enlace activo (.activo +
+     aria-current) y reacciona a hashchange (#exploracion = Colección).
+   - Tras inyectar, vuelve a invocar verificarSesionUI() (auth.js) y
+     renderizarRecorrido() (recorrido.js) para rellenar sesión y contador.
+4) index.html y recorrido.html (MODIFICADOS)
+   - Header y footer propios reemplazados por #navbar-container y
+     #footer-container; se agrega <script src="shared/layout.js"> al final.
+   - login.html no se modificó (conserva su diseño de pantalla dividida).
+5) css/estilos.css (MODIFICADO, bloques añadidos al final)
+   - Navbar de dos franjas; #navbar-container es sticky.
+   - .nav-louvre-link::after con transform: scaleX() desde el centro (hover y
+     página activa); .footer-link con subrayado dorado equivalente; línea
+     dorada del footer animada con @keyframes footer-linea.
+   - Responsive: accesos rápidos solo con íconos en móvil.
+
+NOTAS
+   - El enlace "Eventos" apunta a eventos/index.html, sección aún por crear
+     (según CONTEXT.md irá en eventos/index.html + eventos/eventos.js).
+   - Requiere servidor HTTP (Laragon): fetch() no funciona desde file://.

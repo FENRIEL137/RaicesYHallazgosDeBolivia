@@ -1,0 +1,57 @@
+<!-- =====================================================================
+     shared/navbar.html — Navegación compartida estilo Museo del Louvre
+     Se inyecta en #navbar-container mediante shared/layout.js.
+     Los enlaces usan data-href (ruta desde la RAÍZ del proyecto); layout.js
+     los convierte en href reales según la profundidad de la página actual.
+     data-nav identifica cada enlace para marcar la sección activa.
+     ===================================================================== -->
+<header class="navbar-louvre" role="banner">
+
+  <!-- ================= FRANJA SUPERIOR ================= -->
+  <div class="navbar-louvre__superior">
+    <div class="navbar-louvre__fila">
+
+      <!-- IZQUIERDA: accesos rápidos a Buscar y Programación / Eventos -->
+      <div class="navbar-louvre__lado navbar-louvre__lado--izq">
+        <a data-href="index.html#exploracion" data-nav="buscar" class="nav-rapido" aria-label="Buscar en la colección">
+          <i class="bi bi-search"></i>
+          <span class="nav-rapido__texto">Buscar</span>
+        </a>
+        <a data-href="eventos/index.html" data-nav="eventos" class="nav-rapido" aria-label="Programación y eventos">
+          <i class="bi bi-calendar-event"></i>
+          <span class="nav-rapido__texto">Programación / Eventos</span>
+        </a>
+      </div>
+
+      <!-- CENTRO: título serif grande del museo -->
+      <a data-href="index.html" class="navbar-louvre__titulo" aria-label="Raíces y Hallazgos de Bolivia — Inicio">
+        Raíces <span>&amp;</span> Hallazgos
+      </a>
+
+      <!-- DERECHA: Mi Recorrido (con contador) y zona de sesión -->
+      <div class="navbar-louvre__lado navbar-louvre__lado--der">
+        <a id="btnAbrirRecorrido" data-href="recorrido.html" data-nav="recorrido" class="nav-rapido" aria-label="Mi Recorrido Cultural">
+          <i class="bi bi-bookmark-star"></i>
+          <span class="nav-rapido__texto">Mi Recorrido</span>
+          <span id="contadorRecorrido" class="navbar-louvre__contador">0</span>
+        </a>
+        <!-- Zona de sesión: la rellena js/auth.js (verificarSesionUI) -->
+        <div id="zonaSesionUsuario" class="navbar-louvre__sesion">
+          <a data-href="login.html" class="nav-rapido"><i class="bi bi-person"></i> <span class="nav-rapido__texto">Ingresar</span></a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= FRANJA INFERIOR: enlaces principales ================= -->
+  <nav class="navbar-louvre__inferior" aria-label="Navegación principal">
+    <ul class="navbar-louvre__lista">
+      <li><a data-href="index.html" data-nav="inicio" class="nav-louvre-link">Inicio</a></li>
+      <li><a data-href="index.html#exploracion" data-nav="coleccion" class="nav-louvre-link">Colección</a></li>
+      <li><a data-href="eventos/index.html" data-nav="eventos" class="nav-louvre-link">Eventos</a></li>
+      <li><a data-href="recorrido.html" data-nav="recorrido" class="nav-louvre-link">Mi Recorrido</a></li>
+    </ul>
+  </nav>
+
+</header>
