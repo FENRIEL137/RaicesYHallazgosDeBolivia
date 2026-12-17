@@ -132,6 +132,56 @@ async function obtenerArticulosSupabase() {
 }
 
 /**
+ * obtenerArticuloPorIdSupabase(id)
+ * Devuelve UN artículo publicado con categoría, autor, imágenes y etiquetas
+ * ya normalizados, o null si no existe / no es visible (RLS lo oculta).
+ */
+async function obtenerArticuloPorIdSupabase(id) {
+  const query =
+    "select=*,categories(nombre,slug),users(nombre),article_images(id,url,alt_text,es_principal,orden),article_tags(tags(id,nombre,slug))" +
+    "&id=eq." + encodeURIComponent(id) + "&publicado=eq.true&deleted_at=is.null";
+
+  const filas = await supabaseConsultar("articles", query);
+  if (filas.length === 0) {
+    return null;
+  }
+
+  const articulo = filas[0];
+  const imagenes = (Array.isArray(articulo.article_images) ? articulo.article_images : [])
+    .sort(function (a, b) { return a.orden - b.orden; });
+  const principal =
+    imagenes.find(function (img) { return img.es_principal === true; }) || imagenes[0];
+
+  return {
+    ...articulo,
+    categoria_nombre: articulo.categories ? articulo.categories.nombre : "Sin categoría",
+    autor_nombre: articulo.users ? articulo.users.nombre : "Anónimo",
+    imagen_url: principal ? principal.url : IMAGEN_RESPALDO_MUSEO,
+    imagen_alt: principal ? principal.alt_text : articulo.titulo,
+    etiquetas: (Array.isArray(articulo.article_tags) ? articulo.article_tags : [])
+      .map(function (rel) { return rel.tags; })
+      .filter(Boolean)
+  };
+}
+
+/**
+ * obtenerRecomendadosSupabase(articulo)
+ * Artículos publicados cuyo category_id O author_id coincida con el del
+ * artículo actual (filtro "or" de PostgREST), excluyendo el propio artículo.
+ */
+async function obtenerRecomendadosSupabase(articulo) {
+  const query =
+    "select=id,titulo,resumen,departamento,category_id,author_id,categories(nombre),article_images(url,es_principal,orden)" +
+    "&publicado=eq.true&deleted_at=is.null" +
+    "&id=neq." + encodeURIComponent(articulo.id) +
+    "&or=(category_id.eq." + encodeURIComponent(articulo.category_id) +
+    ",author_id.eq." + encodeURIComponent(articulo.author_id) + ")" +
+    "&order=id.asc";
+
+  return await supabaseConsultar("articles", query);
+}
+
+/**
  * obtenerCategoriasSupabase()
  * Devuelve todas las salas/categorías del museo ordenadas por id.
  */

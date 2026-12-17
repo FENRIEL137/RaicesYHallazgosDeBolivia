@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Artículo — Raíces y Hallazgos de Bolivia</title>
+
+  <!-- Mismas librerías CDN que el resto del portal -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <!-- Estilos personalizados (una carpeta arriba) -->
+  <link rel="stylesheet" href="../css/estilos.css">
+</head>
+<!-- data-base-path="../": layout.js usa este prefijo para cargar shared/ y resolver enlaces -->
+<body data-base-path="../">
+
+  <!-- ================= NAVBAR COMPARTIDO (lo inyecta shared/layout.js) ================= -->
+  <div id="navbar-container"></div>
+
+  <main class="articulo-pagina">
+
+    <!-- Estado de carga / error (articulo.js lo muestra u oculta) -->
+    <div id="articuloEstado" class="articulo-estado" role="status">
+      <i class="bi bi-hourglass-split"></i>
+      <p>Cargando artículo...</p>
+    </div>
+
+    <!-- Todo el artículo permanece oculto hasta que lleguen los datos de Supabase -->
+    <div id="articuloContenedor" class="hidden">
+
+      <!-- ===== BLOQUES SUPERIORES: imagen (izquierda) + etiqueta y título (derecha) ===== -->
+      <section class="articulo-cabecera">
+
+        <!-- BLOQUE 1 (superior izquierda): imagen principal en gran formato -->
+        <figure class="articulo-imagen">
+          <img id="articuloImagen" src="" alt="" data-fallback="1">
+        </figure>
+
+        <div class="articulo-cabecera__derecha">
+          <!-- BLOQUE 2 (derecha arriba): ubicación en sala como etiqueta curatorial dorada -->
+          <div class="articulo-etiqueta-curatorial">
+            <p id="articuloSala" class="articulo-etiqueta-curatorial__sala"></p>
+            <p class="articulo-etiqueta-curatorial__meta">
+              <span id="articuloCategoria"></span>
+              <span class="articulo-etiqueta-curatorial__punto">&bull;</span>
+              <span id="articuloDepartamento"></span>
+            </p>
+          </div>
+
+          <!-- BLOQUE 3 (derecha abajo): título editorial y resumen -->
+          <div class="articulo-titulo-bloque">
+            <h1 id="articuloTitulo" class="articulo-titulo"></h1>
+            <div class="linea-dorada my-5"></div>
+            <p id="articuloResumen" class="articulo-resumen"></p>
+            <p class="articulo-firma">
+              <i class="bi bi-pen"></i> Curaduría de <span id="articuloAutor"></span>
+              &nbsp;·&nbsp; <span id="articuloEpoca"></span>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== BLOQUE 4 (centro, ancho completo): texto largo + etiquetas ===== -->
+      <section class="articulo-lectura">
+        <div class="articulo-lectura__columna">
+          <p class="articulo-lectura__kicker">Ficha de lectura</p>
+          <div id="articuloContenido" class="articulo-texto"></div>
+          <div class="articulo-lectura__etiquetas">
+            <span class="articulo-lectura__etiquetas-titulo">Temas</span>
+            <div id="articuloEtiquetas" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== BLOQUE 5: carrusel de artículos recomendados ===== -->
+      <section id="seccionRecomendados" class="articulo-recomendados">
+        <div class="articulo-recomendados__interior">
+          <div class="flex items-end justify-between gap-4 mb-6">
+            <div>
+              <p class="text-[#9E7B36] uppercase tracking-[.3em] text-xs mb-2">Seguir descubriendo</p>
+              <h2 class="fuente-titulo text-3xl">Artículos recomendados</h2>
+            </div>
+            <div class="flex gap-2">
+              <button id="btnCarruselPrev" type="button" class="carrusel-flecha" aria-label="Recomendados anteriores"><i class="bi bi-chevron-left"></i></button>
+              <button id="btnCarruselNext" type="button" class="carrusel-flecha" aria-label="Recomendados siguientes"><i class="bi bi-chevron-right"></i></button>
+            </div>
+          </div>
+          <!-- Pista horizontal con scroll-snap; articulo.js dibuja las tarjetas -->
+          <div id="carruselRecomendados" class="carrusel-pista"></div>
+          <p id="recomendadosVacio" class="hidden text-[#5C5852] italic">No hay otros artículos relacionados por ahora.</p>
+        </div>
+      </section>
+
+      <!-- ===== BLOQUE 6: comentarios desplegables ===== -->
+      <section class="articulo-comentarios">
+        <div class="articulo-comentarios__interior">
+
+          <!-- Pestaña/botón que muestra u oculta el panel con animación -->
+          <button id="btnToggleComentarios" type="button" class="articulo-comentarios__toggle" aria-expanded="false" aria-controls="panelComentarios">
+            <span><i class="bi bi-chat-square-text"></i> Comentarios <span id="totalComentarios" class="articulo-comentarios__contador">0</span></span>
+            <i id="iconoToggleComentarios" class="bi bi-chevron-down"></i>
+          </button>
+
+          <div id="panelComentarios" class="articulo-comentarios__panel" style="display:none;">
+            <div id="listaComentarios" class="space-y-4"></div>
+
+            <!-- Paginación de 3 en 3 -->
+            <div class="flex flex-wrap gap-3 mt-6">
+              <button id="btnMostrarMasComentarios" type="button" class="btn-contorno hidden">Mostrar más comentarios</button>
+              <button id="btnMostrarMenosComentarios" type="button" class="btn-contorno hidden">Mostrar menos</button>
+            </div>
+
+            <!-- Formulario si hay sesión; aviso con enlace al login si no -->
+            <form id="formComentarioArticulo" class="mt-8 flex flex-col gap-3 hidden">
+              <label for="textoComentarioArticulo" class="text-xs uppercase tracking-[.2em] text-[#E5D3A8]">Deja tu comentario</label>
+              <textarea id="textoComentarioArticulo" rows="3" required maxlength="600" placeholder="Escribe tu comentario..." class="control-explora"></textarea>
+              <button type="submit" class="btn-dorado self-start">Publicar comentario</button>
+            </form>
+            <div id="avisoLoginArticulo" class="mt-8 hidden text-sm text-[#E5D3A8]">
+              Inicia sesión para comentar.
+              <a href="../login.html" class="underline font-semibold hover:text-white">Ir al login</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ================= ALERTA FLOTANTE ================= -->
+  <div id="alertaSistema" role="alert"></div>
+
+  <!-- ================= FOOTER COMPARTIDO (lo inyecta shared/layout.js) ================= -->
+  <div id="footer-container"></div>
+
+  <!-- Scripts: Supabase (datos) -> auth (sesión) -> layout (navbar/footer) -> lógica de la página -->
+  <script src="../js/supabase-config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../shared/layout.js"></script>
+  <script src="articulo.js"></script>
+</body>
+</html>

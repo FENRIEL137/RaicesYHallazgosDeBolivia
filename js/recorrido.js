@@ -166,6 +166,9 @@ function abrirModalFicha(idPieza) {
   $("#modalTitulo").text(pieza.titulo);
   $("#modalContenido").text(pieza.contenido);
 
+  // Botón "Ver más": enlaza a la página completa del artículo con su id en la URL
+  $("#modalVerMas").attr("href", "articulo/index.html?id=" + pieza.id);
+
   // Construimos los chips de etiquetas temáticas y los inyectamos con .html()
   let htmlEtiquetas = "";
   pieza.etiquetas.forEach(function (etiqueta) {

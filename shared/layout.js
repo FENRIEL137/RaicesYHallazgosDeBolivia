@@ -137,6 +137,10 @@ async function inicializarLayout() {
       renderizarRecorrido();
     }
   }
+
+  // Avisamos a los scripts propios de cada página (ej. articulo.js) que el layout ya está listo
+  window.layoutListo = true;
+  document.dispatchEvent(new Event("layout:listo"));
 }
 
 // Ejecutamos cuando el DOM está listo (este script se carga al final del <body>)

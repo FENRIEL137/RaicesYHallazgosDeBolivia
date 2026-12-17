@@ -162,3 +162,49 @@ NOTAS
    - El enlace "Eventos" apunta a eventos/index.html, sección aún por crear
      (según CONTEXT.md irá en eventos/index.html + eventos/eventos.js).
    - Requiere servidor HTTP (Laragon): fetch() no funciona desde file://.
+
+
+=====================================================================
+REGISTRO DE CAMBIOS — Botón "Ver más" y página de artículo (articulo/)
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-17
+Rama: sprint1-nils
+
+OBJETIVO
+Permitir leer cada pieza en una página propia (articulo/index.html?id=<id>)
+alimentada directamente desde Supabase.
+
+1) Modal de ficha (index.html, recorrido.html, js/recorrido.js) — MODIFICADOS
+   - Nuevo enlace editorial #modalVerMas ("Ver más →") entre el contenido y las
+     etiquetas. abrirModalFicha() le asigna href="articulo/index.html?id=<id>".
+2) articulo/index.html (NUEVO) — <body data-base-path="../">, navbar y footer
+   compartidos. Distribución de bloques:
+   - Superior izquierda: imagen principal (object-fit: cover + fallback).
+   - Superior derecha arriba: etiqueta curatorial dorada (ubicacion_sala,
+     categoría y departamento).
+   - Superior derecha abajo: título (Playfair Display) y resumen.
+   - Centro ancho completo (negro): contenido con tipografía de revista
+     (Cormorant Garamond, letra capitular) y etiquetas.
+   - Carrusel inferior: recomendados con flechas izquierda/derecha.
+   - Comentarios desplegables (café) con .slideToggle().
+3) articulo/articulo.js (NUEVO)
+   - Lee ?id= con URLSearchParams y consulta Supabase (fetch nativo).
+   - Recomendados: category_id O author_id iguales al del artículo actual,
+     excluyendo el propio (filtro or=(...) + id=neq.<id>).
+   - Comentarios aprobados de 3 en 3: "Mostrar más comentarios" (+3) y
+     "Mostrar menos" (vuelve a 3, visible si hay más de 3 mostrados).
+   - Con sesión ("sesion_raices") el formulario inserta en la tabla comments
+     de Supabase y recarga la lista; sin sesión muestra enlace al login.
+   - Fallback de imágenes rotas por captura del evento "error".
+   - Estados de carga, error de red e id inválido/inexistente.
+4) js/supabase-config.js (MODIFICADO): nuevos helpers
+   obtenerArticuloPorIdSupabase(id) y obtenerRecomendadosSupabase(articulo).
+5) shared/layout.js (MODIFICADO): emite el evento "layout:listo" y la bandera
+   window.layoutListo al terminar de inyectar navbar/footer.
+6) css/estilos.css (MODIFICADO): estilos de .btn-ver-mas y de toda la página
+   de artículo (cabecera, lectura, carrusel, comentarios).
+
+NOTAS
+   - La página no carga recorrido.js; articulo.js actualiza #contadorRecorrido
+     leyendo "mi_recorrido_bolivia" de localStorage.
+   - Requiere servidor HTTP (Laragon); fetch() no funciona desde file://.
