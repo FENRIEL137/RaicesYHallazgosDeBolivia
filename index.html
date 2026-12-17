@@ -108,9 +108,20 @@
         </div>
         <!-- Columna de ficha -->
         <div class="p-6 md:p-8 relative">
-          <button id="btnCerrarModal" type="button" aria-label="Cerrar ficha" class="absolute top-4 right-4 text-xl hover:text-[#C5A059]"><i class="bi bi-x-lg"></i></button>
-          <p id="modalSala" class="text-[#9E7B36] text-xs uppercase tracking-[.25em] mb-2"></p>
-          <h2 id="modalTitulo" class="fuente-titulo text-3xl mb-4"></h2>
+          <!-- Acciones superiores derechas: marcador de Mi Recorrido y cierre -->
+          <div class="absolute top-4 right-4 flex items-center gap-2 z-10">
+            <button id="btnModalRecorrido" type="button" class="btn-modal-marcador"
+                    aria-label="Guardar en Mi Recorrido Cultural"
+                    title="Guardar en Mi Recorrido Cultural"
+                    aria-pressed="false">
+              <i class="bi bi-bookmark-plus"></i>
+            </button>
+            <button id="btnCerrarModal" type="button" aria-label="Cerrar ficha" class="btn-modal-cerrar">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </div>
+          <p id="modalSala" class="text-[#9E7B36] text-xs uppercase tracking-[.25em] mb-2 pr-20"></p>
+          <h2 id="modalTitulo" class="fuente-titulo text-3xl mb-4 pr-20"></h2>
           <div class="linea-dorada mb-4"></div>
           <!-- Datos técnicos -->
           <dl class="text-sm grid grid-cols-3 gap-y-2 mb-4">
@@ -135,12 +146,11 @@
     </div>
   </div>
 
-  <!-- Scripts en el orden obligatorio: Supabase -> respaldo local -> módulos -> layout -->
+  <!-- Scripts en el orden obligatorio: Supabase -> módulos -> layout -->
   <script src="js/supabase-config.js"></script>
-  <script src="js/datos.js"></script>
-  <script src="js/auth.js"></script>
+  <script src="login/auth.js"></script>
   <script src="js/catalogo.js"></script>
-  <script src="js/recorrido.js"></script>
+  <script src="recorrido/recorrido.js"></script>
   <!-- layout.js va al final: inyecta navbar/footer y reactiva sesión y contador -->
   <script src="shared/layout.js"></script>
 </body>

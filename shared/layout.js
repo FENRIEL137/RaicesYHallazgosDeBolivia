@@ -12,8 +12,8 @@
         rellenar #zonaSesionUsuario y #contadorRecorrido (que no existían
         cuando auth.js y recorrido.js corrieron su DOMContentLoaded).
 
-   Soporta páginas en la raíz (index.html, recorrido.html, login.html) y en
-   subcarpetas (articulo/, eventos/) de dos maneras:
+   Soporta páginas en la raíz (index.html) y en subcarpetas
+   (articulo/, eventos/, recorrido/, login/) de dos maneras:
      - Manual:      <body data-base-path="../">
      - Automática:  se deduce de la URL de este mismo script (shared/layout.js)
    ===================================================================== */
@@ -67,10 +67,12 @@ function marcarEnlaceActivo() {
 
   if (ruta.indexOf("/eventos/") !== -1) {
     seccion = "eventos";
-  } else if (ruta.endsWith("recorrido.html")) {
+  } else if (ruta.indexOf("/recorrido/") !== -1) {
     seccion = "recorrido";
-  } else if (ruta.endsWith("login.html")) {
+  } else if (ruta.indexOf("/login/") !== -1) {
     seccion = ""; // el login no pertenece a ninguna sección del menú
+  } else if (ruta.indexOf("/articulo/") !== -1) {
+    seccion = "coleccion"; // el artículo pertenece a la colección
   } else if (ruta.endsWith("/") || ruta.endsWith("index.html")) {
     // En la portada, "Colección" se activa al navegar a #exploracion
     seccion = hash === "#exploracion" ? "coleccion" : "inicio";
@@ -136,10 +138,17 @@ async function inicializarLayout() {
     if (typeof renderizarRecorrido === "function") {
       renderizarRecorrido();
     } else {
-      // Páginas sin recorrido.js (articulo/, eventos/): actualizamos el contador leyendo localStorage
+      // Páginas sin recorrido.js (articulo/, eventos/): solo contamos si hay sesión activa
       try {
-        const guardados = JSON.parse(localStorage.getItem("mi_recorrido_bolivia") || "[]");
-        $("#contadorRecorrido").text(Array.isArray(guardados) ? guardados.length : 0);
+        const sesion = JSON.parse(localStorage.getItem("sesion_raices") || "null");
+        if (sesion && sesion.id) {
+          const claveUsuario = "mi_recorrido_bolivia_" + sesion.id;
+          const crudo = localStorage.getItem(claveUsuario) ?? localStorage.getItem("mi_recorrido_bolivia") ?? "[]";
+          const guardados = JSON.parse(crudo);
+          $("#contadorRecorrido").text(Array.isArray(guardados) ? guardados.length : 0);
+        } else {
+          $("#contadorRecorrido").text(0);
+        }
       } catch (error) {
         $("#contadorRecorrido").text(0);
       }

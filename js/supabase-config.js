@@ -106,7 +106,7 @@ async function obtenerArticulosSupabase() {
 
   const filas = await supabaseConsultar("articles", query);
 
-  // Normalizamos cada artículo al mismo formato que usa obtenerPiezasCompletas()
+  // Normalizamos cada artículo al formato plano que consumen las vistas del catálogo y recorrido
   return filas.map(function (articulo) {
     const imagenes = Array.isArray(articulo.article_images) ? articulo.article_images : [];
     const imagenPrincipal =
@@ -135,7 +135,7 @@ async function obtenerArticulosSupabase() {
  * obtenerArticulosPorIdsSupabase(ids)
  * Devuelve, en el MISMO orden de "ids", los artículos vigentes (publicados y
  * sin borrado lógico). Los ids que ya no existan se omiten. Se usa en
- * recorrido.html para traer las piezas guardadas en localStorage.
+ * recorrido/index.html para traer las piezas guardadas en localStorage.
  */
 async function obtenerArticulosPorIdsSupabase(ids) {
   const limpios = (ids || []).map(Number).filter(Number.isFinite);

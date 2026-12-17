@@ -14,7 +14,13 @@
 
 ## 3. Reglas de Arquitectura Modular y Código
 - **Componentes compartidos (`shared/`):** El `navbar` y el `footer` deben residir exclusivamente en `shared/` (`navbar.html`, `footer.html`, `layout.js`). Ninguna página debe duplicar ese HTML.
-- **Regla de carpetas por sección:** Cada nueva sección o vista dedicada que se cree debe ir dentro de su propia carpeta con sus archivos correspondientes (ej. `articulo/index.html` + `articulo/articulo.js`, `eventos/index.html` + `eventos/eventos.js`).
+- **Regla de carpetas por sección:** Cada sección o vista dedicada reside dentro de su propia carpeta con sus archivos correspondientes:
+  - `articulo/index.html` + `articulo/articulo.js` (vista completa de artículo, recomendados y comentarios paginados en Supabase).
+  - `eventos/index.html` + `eventos/eventos.js` (agenda cultural conectada a `events` en Supabase).
+  - `recorrido/index.html` + `recorrido/recorrido.js` (vista dedicada «Mi Recorrido Cultural» exclusiva para usuarios autenticados: estado `#recorridoSinSesion` sin sesión, almacenamiento por usuario `mi_recorrido_bolivia_<user_id>`, filas acordeón de máx. 5 piezas, sincronización bidireccional Guardar/Quitar en catálogo, modal y agenda, y animación de salida fluida).
+  - `login/index.html` + `login/auth.js` (acceso curatorial conectado a `users` en Supabase; al cerrar sesión reinicia `#contadorRecorrido` a `0` y actualiza la vista actual).
+  - Todas las vistas en subcarpetas declaran `<body data-base-path="../">` para que `shared/layout.js`, `login/auth.js` y `recorrido/recorrido.js` resuelvan rutas relativas automáticamente.
+- **Fuente única de datos:** `js/datos.js` fue eliminado; todas las vistas consumen exclusivamente Supabase a través de `js/supabase-config.js` y persisten sesión (`sesion_raices`) y recorrido por usuario (`mi_recorrido_bolivia_<user_id>`) en `localStorage`.
 - **Stack:** HTML5 semántico + Tailwind CSS (CDN) + CSS3 (`css/estilos.css`) + JavaScript Nativo (ES6) + jQuery 3.7.1 (CDN) + Bootstrap Icons + Google Fonts (`Playfair Display`, `Cormorant Garamond`, `Plus Jakarta Sans`).
 - **Convención híbrida obligatoria:** JavaScript nativo (`addEventListener`, `fetch`, `localStorage`, `.filter()`, `.find()`) para eventos, lógica y consultas a Supabase; jQuery (`$()`, `.html()`, `.text()`, `.append()`, `.empty()`, `.addClass()`, `.removeClass()`, `.fadeIn()`, `.fadeOut()`) para manipular el DOM y transiciones.
 - **Código didáctico:** Comenta siempre en español cada sección y función para la defensa individual.
