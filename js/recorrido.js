@@ -366,14 +366,14 @@ function quitarDeRecorrido(idPieza) {
 
 /**
  * renderizarRecorrido()
- * Dibuja las piezas guardadas dentro de #listaRecorrido con su botón
- * .btn-quitar-recorrido (data-id) y actualiza los contadores
- * #contadorRecorrido y #totalPiezasRecorrido usando jQuery.
+ * Lee los IDs guardados en localStorage, los cruza con las piezas completas
+ * y actualiza el contador del navbar (#contadorRecorrido). Si la página
+ * actual es la vista dedicada (existe #filasRecorrido), también dibuja las
+ * filas tipo acordeón horizontal. Reemplaza al antiguo panel lateral.
  */
 function renderizarRecorrido() {
   const idsGuardados = obtenerRecorridoGuardado();
   const piezasVisibles = obtenerPiezasCompletas();
-  const $lista = $("#listaRecorrido");
 
   // Cruzamos los IDs guardados con las piezas completas del catálogo
   const piezasGuardadas = [];
@@ -386,130 +386,168 @@ function renderizarRecorrido() {
     }
   });
 
-  // Actualizamos ambos contadores con jQuery .text()
+  // Actualizamos el contador del botón "Mi Recorrido Cultural" con jQuery .text()
   $("#contadorRecorrido").text(piezasGuardadas.length);
-  $("#totalPiezasRecorrido").text(piezasGuardadas.length);
 
-  // Limpiamos la lista antes de volver a dibujarla
-  $lista.empty();
+  // Solo en recorrido.html existe el contenedor de filas: allí dibujamos la agenda
+  if (document.getElementById("filasRecorrido")) {
+    renderizarFilasRecorrido(piezasGuardadas);
+  }
+}
 
-  // Si no hay piezas guardadas, mostramos un estado vacío curatorial
-  if (piezasGuardadas.length === 0) {
-    $lista.html(
-      '<div class="text-center py-12 text-[#5C5852]">' +
-        '<i class="bi bi-bookmark text-3xl text-[#C5A059] block mb-3"></i>' +
-        '<p class="text-sm">Tu recorrido cultural está vacío.</p>' +
-        '<p class="text-xs mt-1">Usa el botón «Guardar» en cualquier pieza de la galería.</p>' +
-      "</div>"
-    );
+/* =====================================================================
+   VISTA DEDICADA recorrido.html — filas tipo "agenda" del Louvre
+   ===================================================================== */
+
+// Máximo de tarjetas por fila (al superarlo se crea una nueva fila debajo)
+const MAX_TARJETAS_POR_FILA = 5;
+
+/**
+ * renderizarFilasRecorrido(piezas)
+ * Divide las piezas guardadas en grupos de 5 y crea una fila (.fila-agenda)
+ * por cada grupo. Cada tarjeta muestra solo: categoría, título y ubicacion_sala.
+ * Si no hay piezas, muestra el estado vacío con botón para volver a explorar.
+ */
+function renderizarFilasRecorrido(piezas) {
+  const $contenedor = $("#filasRecorrido");
+  const $vacio = $("#recorridoVacio");
+  const $acciones = $("#accionesRecorrido");
+
+  // Limpiamos las filas previas
+  $contenedor.empty();
+
+  // Caso 1: recorrido vacío -> mensaje elegante y botón de regreso a la colección
+  if (piezas.length === 0) {
+    $acciones.addClass("hidden");
+    $vacio.removeClass("hidden").hide().fadeIn(300);
     return;
   }
 
-  // Dibujamos cada pieza guardada dentro del panel lateral con jQuery .append()
-  piezasGuardadas.forEach(function (pieza) {
-    const itemHTML =
-      '<div class="bg-white border border-[#E5E0D8] p-3 flex items-center gap-3">' +
-        '<img src="' + pieza.imagen_url + '" alt="' + escaparHTML(pieza.imagen_alt) + '" ' +
-             'class="w-16 h-16 object-cover flex-shrink-0">' +
-        '<div class="flex-1 min-w-0">' +
-          '<p class="text-[10px] uppercase tracking-[.2em] text-[#9E7B36] truncate">' +
-            escaparHTML(pieza.departamento) + " &middot; " + escaparHTML(pieza.ubicacion_sala) +
-          "</p>" +
-          '<h4 class="fuente-titulo text-base text-[#1A1A1A] leading-snug truncate">' +
-            escaparHTML(pieza.titulo) +
-          "</h4>" +
-        "</div>" +
-        '<button type="button" class="btn-quitar-recorrido text-[#5C5852] hover:text-red-700 p-2 transition" ' +
-                'data-id="' + pieza.id + '" title="Quitar de Mi Recorrido" aria-label="Quitar pieza">' +
-          '<i class="bi bi-trash"></i>' +
-        "</button>" +
-      "</div>";
+  // Caso 2: hay piezas -> ocultamos el aviso vacío y mostramos las acciones
+  $vacio.addClass("hidden");
+  $acciones.removeClass("hidden");
 
-    $lista.append(itemHTML);
-  });
-}
+  // Recorremos las piezas saltando de 5 en 5 para formar cada fila
+  for (let inicio = 0; inicio < piezas.length; inicio += MAX_TARJETAS_POR_FILA) {
+    const grupo = piezas.slice(inicio, inicio + MAX_TARJETAS_POR_FILA);
 
-/**
- * abrirPanelRecorrido() / cerrarPanelRecorrido()
- * Controlan la apertura y cierre del panel lateral #panelRecorrido y su
- * fondo oscuro #fondoPanel alternando clases CSS con jQuery.
- */
-function abrirPanelRecorrido() {
-  $("#panelRecorrido").addClass("abierto");
-  $("#fondoPanel").addClass("visible");
-}
+    // Una fila incompleta ocupa solo la proporción de ranuras usadas (n de 5),
+    // así las tarjetas conservan el mismo tamaño que en las filas completas
+    const n = grupo.length;
+    const estiloAncho = n < MAX_TARJETAS_POR_FILA
+      ? ' style="width: calc((100% - 4 * var(--espacio-agenda)) / 5 * ' + n + ' + ' + (n - 1) + ' * var(--espacio-agenda));"'
+      : "";
 
-function cerrarPanelRecorrido() {
-  $("#panelRecorrido").removeClass("abierto");
-  $("#fondoPanel").removeClass("visible");
+    let htmlTarjetas = "";
+    grupo.forEach(function (pieza) {
+      htmlTarjetas +=
+        '<article class="tarjeta-agenda" tabindex="0" role="button" data-id="' + pieza.id + '" ' +
+                 'aria-label="Ver ficha de ' + escaparHTML(pieza.titulo) + '">' +
+          // Imagen de fondo que cubre toda la tarjeta
+          '<img class="tarjeta-agenda__img" src="' + pieza.imagen_url + '" alt="' + escaparHTML(pieza.imagen_alt) + '" ' +
+               'loading="lazy" onerror="this.style.display=\'none\'">' +
+          // Overlay oscuro degradado para legibilidad del texto
+          '<div class="tarjeta-agenda__velo"></div>' +
+          '<div class="tarjeta-agenda__contenido">' +
+            // 1) Categoría arriba a la izquierda
+            '<span class="tarjeta-agenda__categoria">' + escaparHTML(pieza.categoria_nombre) + "</span>" +
+            '<div>' +
+              // 2) Título serif grande en blanco
+              '<h3 class="tarjeta-agenda__titulo">' + escaparHTML(pieza.titulo) + "</h3>" +
+              // 3) Ubicación en sala, abajo y sutil
+              '<p class="tarjeta-agenda__sala">' + escaparHTML(pieza.ubicacion_sala) + "</p>" +
+            "</div>" +
+          "</div>" +
+        "</article>";
+    });
+
+    $contenedor.append('<div class="fila-agenda"' + estiloAncho + ">" + htmlTarjetas + "</div>");
+  }
 }
 
 /* =====================================================================
    INICIALIZACIÓN GENERAL AL CARGAR EL DOM (DOMContentLoaded)
+   Funciona en index.html (galería) y en recorrido.html (agenda).
    ===================================================================== */
 
 document.addEventListener("DOMContentLoaded", function () {
-  // Verificamos que estamos en index.html (en login.html no existen estos contenedores)
+  // El modal de ficha existe tanto en index.html como en recorrido.html
   const galeria = document.getElementById("galeriaHallazgos");
+  const filasRecorrido = document.getElementById("filasRecorrido");
   const modalFicha = document.getElementById("modalFicha");
-  if (!galeria || !modalFicha) {
+  if (!modalFicha) {
     return;
   }
 
-  // 1) Activamos el resaltado hover curatorial con jQuery delegado
-  inicializarHoverCuratorial();
-
-  // 2) Renderizamos inicialmente "Mi Recorrido Cultural" desde localStorage
+  // 1) Contador del navbar y, en recorrido.html, las filas guardadas
   renderizarRecorrido();
 
-  // 3) Delegación de clics en la galería (JavaScript nativo)
-  galeria.addEventListener("click", function (event) {
-    // A) Si el clic ocurrió dentro de .btn-agregar-recorrido, NO abrimos el modal
-    const btnAgregar = event.target.closest(".btn-agregar-recorrido");
-    if (btnAgregar) {
-      agregarARecorrido(btnAgregar.dataset.id);
-      return;
-    }
+  // 2) Solo en index.html: hover curatorial y clics de la galería
+  if (galeria) {
+    inicializarHoverCuratorial();
 
-    // B) Si el clic fue en .btn-ver-ficha, abrimos la ficha técnica de esa pieza
-    const btnVerFicha = event.target.closest(".btn-ver-ficha");
-    if (btnVerFicha) {
-      abrirModalFicha(btnVerFicha.dataset.id);
-      return;
-    }
-
-    // C) Si el clic ocurrió en cualquier otra parte de la tarjeta, buscamos su data-id
-    const tarjeta = event.target.closest(".tarjeta-hallazgo, .tarjeta-pieza");
-    if (tarjeta) {
-      const idTarjeta =
-        tarjeta.dataset.id ||
-        (tarjeta.querySelector(".btn-ver-ficha")
-          ? tarjeta.querySelector(".btn-ver-ficha").dataset.id
-          : null);
-      if (idTarjeta) {
-        abrirModalFicha(idTarjeta);
+    galeria.addEventListener("click", function (event) {
+      // A) Si el clic ocurrió dentro de .btn-agregar-recorrido, NO abrimos el modal
+      const btnAgregar = event.target.closest(".btn-agregar-recorrido");
+      if (btnAgregar) {
+        agregarARecorrido(btnAgregar.dataset.id);
+        return;
       }
-    }
-  });
+
+      // B) Si el clic fue en .btn-ver-ficha, abrimos la ficha técnica de esa pieza
+      const btnVerFicha = event.target.closest(".btn-ver-ficha");
+      if (btnVerFicha) {
+        abrirModalFicha(btnVerFicha.dataset.id);
+        return;
+      }
+
+      // C) Si el clic ocurrió en cualquier otra parte de la tarjeta, buscamos su data-id
+      const tarjeta = event.target.closest(".tarjeta-hallazgo, .tarjeta-pieza");
+      if (tarjeta) {
+        const idTarjeta =
+          tarjeta.dataset.id ||
+          (tarjeta.querySelector(".btn-ver-ficha")
+            ? tarjeta.querySelector(".btn-ver-ficha").dataset.id
+            : null);
+        if (idTarjeta) {
+          abrirModalFicha(idTarjeta);
+        }
+      }
+    });
+  }
+
+  // 3) Solo en recorrido.html: clic (o Enter/Espacio) en una tarjeta abre la ficha
+  if (filasRecorrido) {
+    filasRecorrido.addEventListener("click", function (event) {
+      const tarjeta = event.target.closest(".tarjeta-agenda");
+      if (tarjeta) {
+        abrirModalFicha(tarjeta.dataset.id);
+      }
+    });
+    filasRecorrido.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === " ") {
+        const tarjeta = event.target.closest(".tarjeta-agenda");
+        if (tarjeta) {
+          event.preventDefault();
+          abrirModalFicha(tarjeta.dataset.id);
+        }
+      }
+    });
+  }
 
   // 4) Eventos de cierre del modal de ficha técnica (botón X, clic fuera y tecla Escape)
   const btnCerrarModal = document.getElementById("btnCerrarModal");
   if (btnCerrarModal) {
     btnCerrarModal.addEventListener("click", cerrarModalFicha);
   }
-
-  // Cierre al hacer clic en el fondo oscuro fuera de .caja-modal
   modalFicha.addEventListener("click", function (event) {
     if (event.target === modalFicha) {
       cerrarModalFicha();
     }
   });
-
-  // Cierre con la tecla Escape (cierra el modal o el panel lateral si están abiertos)
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") {
       cerrarModalFicha();
-      cerrarPanelRecorrido();
     }
   });
 
@@ -519,42 +557,14 @@ document.addEventListener("DOMContentLoaded", function () {
     formComentario.addEventListener("submit", manejarEnvioComentario);
   }
 
-  // 6) Controles del panel lateral "Mi Recorrido Cultural"
-  const btnAbrirRecorrido = document.getElementById("btnAbrirRecorrido");
-  const btnCerrarRecorrido = document.getElementById("btnCerrarRecorrido");
-  const fondoPanel = document.getElementById("fondoPanel");
-  const listaRecorrido = document.getElementById("listaRecorrido");
+  // 6) Botón para vaciar todo el recorrido guardado (solo existe en recorrido.html)
   const btnVaciarRecorrido = document.getElementById("btnVaciarRecorrido");
-
-  if (btnAbrirRecorrido) {
-    btnAbrirRecorrido.addEventListener("click", abrirPanelRecorrido);
-  }
-  if (btnCerrarRecorrido) {
-    btnCerrarRecorrido.addEventListener("click", cerrarPanelRecorrido);
-  }
-  if (fondoPanel) {
-    fondoPanel.addEventListener("click", cerrarPanelRecorrido);
-  }
-
-  // Delegación de clics para quitar piezas individuales desde #listaRecorrido
-  if (listaRecorrido) {
-    listaRecorrido.addEventListener("click", function (event) {
-      const btnQuitar = event.target.closest(".btn-quitar-recorrido");
-      if (btnQuitar) {
-        quitarDeRecorrido(btnQuitar.dataset.id);
-      }
-    });
-  }
-
-  // Botón para vaciar todo el recorrido guardado en localStorage
   if (btnVaciarRecorrido) {
     btnVaciarRecorrido.addEventListener("click", function () {
-      const recorridoActual = obtenerRecorridoGuardado();
-      if (recorridoActual.length === 0) {
+      if (obtenerRecorridoGuardado().length === 0) {
         mostrarAlertaSistema("Tu Recorrido Cultural ya está vacío.");
         return;
       }
-
       guardarRecorridoEnStorage([]);
       renderizarRecorrido();
       mostrarAlertaSistema("Se ha vaciado tu Recorrido Cultural.");

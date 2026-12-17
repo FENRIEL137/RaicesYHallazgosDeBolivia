@@ -1,0 +1,63 @@
+REGISTRO DE CAMBIOS — "Mi Recorrido Cultural" como vista dedicada
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-16
+
+OBJETIVO
+Reemplazar el panel lateral (drawer) por una página propia (recorrido.html) que
+muestre los artículos guardados en filas de máximo 5 tarjetas con animación de
+acordeón horizontal, al estilo de https://www.louvre.fr/agenda.
+
+1) index.html (MODIFICADO)
+   - El botón #btnAbrirRecorrido pasó de <button> a <a href="recorrido.html">,
+     conservando clases, ícono, texto y el contador #contadorRecorrido.
+   - Se eliminó el panel lateral completo: #fondoPanel, #panelRecorrido,
+     #btnCerrarRecorrido, #listaRecorrido, #totalPiezasRecorrido y
+     #btnVaciarRecorrido (este último ahora vive en recorrido.html).
+   - Se mantienen la alerta #alertaSistema y el modal #modalFicha.
+
+2) recorrido.html (NUEVO)
+   - Mismo navbar, tipografías, paleta y librerías CDN que index.html; el botón
+     "Mi Recorrido Cultural" aparece resaltado (dorado) como página activa.
+   - Encabezado "MI RECORRIDO CULTURAL", enlace "Seguir explorando" y botón
+     "Vaciar recorrido" (#btnVaciarRecorrido), visibles solo si hay piezas.
+   - #filasRecorrido: contenedor donde recorrido.js dibuja las filas.
+   - #recorridoVacio: mensaje elegante + botón "Explorar la colección"
+     (enlaza a index.html#exploracion) cuando no hay artículos guardados.
+   - Incluye #alertaSistema y el mismo modal #modalFicha para abrir la ficha.
+   - Scripts en el orden obligatorio: datos, auth, catalogo, recorrido.
+
+3) js/recorrido.js (MODIFICADO)
+   - renderizarRecorrido(): ya no dibuja el drawer; actualiza el contador del
+     navbar y, si existe #filasRecorrido, llama a renderizarFilasRecorrido().
+     Reutiliza obtenerRecorridoGuardado() (localStorage "mi_recorrido_bolivia").
+   - renderizarFilasRecorrido(piezas) (NUEVA): agrupa de 5 en 5
+     (MAX_TARJETAS_POR_FILA) y crea una .fila-agenda por grupo. Cada tarjeta
+     muestra SOLO: categoría, título y ubicacion_sala sobre la imagen de fondo.
+     Las filas incompletas ocupan solo n/5 del ancho para que las tarjetas
+     conserven el mismo tamaño.
+   - Eliminadas: abrirPanelRecorrido() y cerrarPanelRecorrido() y sus eventos.
+   - DOMContentLoaded reestructurado: ahora funciona en index.html y en
+     recorrido.html (antes salía si no existía #galeriaHallazgos). Los eventos de
+     la galería solo se registran si existe; en recorrido.html el clic o
+     Enter/Espacio sobre una tarjeta abre abrirModalFicha().
+   - Se mantienen sin cambios: modal, comentarios, agregar/quitar, localStorage.
+
+4) css/estilos.css (MODIFICADO, bloque añadido al final)
+   - .fila-agenda: flex, gap 12px (--espacio-agenda), altura 480px.
+   - .tarjeta-agenda: flex 1 1 0, overflow hidden, transition de flex 0.6s
+     cubic-bezier(.22,.8,.28,1); en :hover/:focus-visible flex 3.4 (expande y las
+     demás se contraen proporcionalmente).
+   - Imagen con object-fit: cover + zoom sutil; overlay degradado oscuro.
+   - Contenido con ancho fijo (340px) para que el texto se recorte sin romperse.
+   - Categoría: badge negro museo con texto/borde dorado (arriba izquierda);
+     título Playfair Display grande en blanco; sala pequeña y sutil abajo.
+   - Responsividad (< 1024px): cada fila es un carrusel con scroll horizontal y
+     scroll-snap; tarjetas de 78% de ancho (46% en tablet); sin expansión hover.
+
+5) CAMBIOS_RECORRIDO.txt (NUEVO) — este archivo.
+
+NOTAS
+   - Las piezas se quitan una a una desde la vista actual no: solo existe "Vaciar
+     recorrido" (la tarjeta debe contener únicamente los 3 datos pedidos).
+     quitarDeRecorrido(id) sigue disponible en recorrido.js por si se necesita.
+   - No se hizo commit ni push de estos cambios.

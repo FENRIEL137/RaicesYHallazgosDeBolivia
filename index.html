@@ -29,12 +29,12 @@
       </a>
 
       <nav class="flex items-center gap-3 md:gap-6 text-sm">
-        <!-- Botón que abre el panel "Mi Recorrido Cultural" con contador -->
-        <button id="btnAbrirRecorrido" type="button" class="btn-contorno flex items-center gap-2">
+        <!-- Enlace a la vista dedicada "Mi Recorrido Cultural" (recorrido.html) con contador -->
+        <a id="btnAbrirRecorrido" href="recorrido.html" class="btn-contorno flex items-center gap-2">
           <i class="bi bi-bookmark-star"></i>
           <span class="hidden sm:inline">Mi Recorrido Cultural</span>
           <span id="contadorRecorrido" class="bg-[#C5A059] text-[#0F0F0F] px-2 font-semibold">0</span>
-        </button>
+        </a>
         <!-- Zona de sesión: la rellena js/auth.js (por defecto, enlace a login) -->
         <div id="zonaSesionUsuario">
           <a href="login.html" class="hover:text-[#C5A059] transition"><i class="bi bi-person"></i> Ingresar</a>
@@ -115,23 +115,6 @@
     <p class="fuente-titulo text-white tracking-widest uppercase mb-2">Raíces y Hallazgos de Bolivia</p>
     <p>UPDS · Ingeniería de Sistemas · Diseño Web II — Sprint 1</p>
   </footer>
-
-  <!-- ================= PANEL LATERAL "MI RECORRIDO" ================= -->
-  <div id="fondoPanel"></div>
-  <aside id="panelRecorrido" aria-label="Mi Recorrido Cultural">
-    <div class="bg-[#0F0F0F] text-white p-5 flex items-center justify-between">
-      <h2 class="fuente-titulo text-xl">Mi Recorrido Cultural</h2>
-      <button id="btnCerrarRecorrido" type="button" aria-label="Cerrar" class="text-2xl hover:text-[#C5A059]"><i class="bi bi-x-lg"></i></button>
-    </div>
-    <!-- Lista dinámica de piezas guardadas -->
-    <div id="listaRecorrido" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
-    <div class="p-5 border-t border-[#E5E0D8] bg-white">
-      <p class="text-sm mb-3">Piezas guardadas: <strong id="totalPiezasRecorrido">0</strong></p>
-      <button id="btnVaciarRecorrido" type="button" class="btn-contorno w-full !text-[#9E7B36] !border-[#9E7B36]">
-        <i class="bi bi-trash"></i> Vaciar recorrido
-      </button>
-    </div>
-  </aside>
 
   <!-- ================= ALERTA FLOTANTE ================= -->
   <div id="alertaSistema" role="alert"></div>
