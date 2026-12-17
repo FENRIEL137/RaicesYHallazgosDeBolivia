@@ -61,3 +61,58 @@ NOTAS
      recorrido" (la tarjeta debe contener únicamente los 3 datos pedidos).
      quitarDeRecorrido(id) sigue disponible en recorrido.js por si se necesita.
    - No se hizo commit ni push de estos cambios.
+
+
+=====================================================================
+REGISTRO DE CAMBIOS — Migración a Supabase, tabla events e imágenes HTTP 200
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-17
+Rama: sprint1-nils
+
+OBJETIVO
+Migrar la base de datos relacional del proyecto a Supabase (PostgreSQL),
+incorporar la tabla de eventos culturales reales de Bolivia (`events`),
+validar todas las imágenes con respuesta HTTP 200, habilitar políticas RLS
+y exponer helpers seguros en el frontend con JavaScript nativo (`fetch`).
+
+1) Base de Datos en Supabase (Management API — proyecto fflkvvofslgxkeiwmgwv)
+   - Se crearon las 9 tablas relacionales equivalentes a js/datos.js:
+     users (5), user_preferences (5), categories (5), tags (8), articles (9),
+     article_images (10), article_tags (14), comments (6), pages (3).
+   - Se creó la nueva tabla `events` con los campos:
+     id, titulo, slug, descripcion, categoria_evento, departamento, lugar,
+     fecha_inicio, fecha_fin, imagen_url, precio_entrada, publicado, created_at.
+   - Se insertaron 6 eventos culturales reales de Bolivia en `events`:
+     1. Carnaval de Oruro (Oruro)
+     2. Feria de la Alasita (La Paz)
+     3. Festival Internacional de Música Barroca de Chiquitos (Santa Cruz)
+     4. Entrada Folklórica del Gran Poder (La Paz)
+     5. Fexpo Sucre Cultural y Patrimonial (Chuquisaca)
+     6. Festival Nacional de la Cueca en Cochabamba (Cochabamba)
+   - Se sincronizaron todas las secuencias BIGSERIAL con setval().
+
+2) Imágenes Verificadas (HTTP 200)
+   - Se detectó que las URLs anteriores de loremflickr.com devolvían HTTP 401.
+   - Se reemplazaron las 10 URLs de `article_images` y las 6 de `events` por
+     fotografías reales de patrimonio boliviano verificadas con `curl -I`
+     respondiendo HTTP 200 (image/jpeg).
+
+3) Seguridad y Row Level Security (RLS)
+   - Se habilitó RLS en las 10 tablas públicas.
+   - Políticas SELECT para anon y authenticated (en `articles` solo publicados
+     y no eliminados; en `comments` solo aprobados; en `events` y `pages` solo
+     publicados).
+   - Política INSERT en `comments` para permitir envío de comentarios desde
+     el frontend con clave pública `anon`.
+   - Se verificó que `.env.local` está listado en `.gitignore` y nunca se
+     sube a GitHub.
+
+4) js/supabase-config.js (NUEVO)
+   - Define `SUPABASE_URL` y `SUPABASE_ANON_KEY` (clave pública únicamente),
+     además de `IMAGEN_RESPALDO_MUSEO` como fallback elegante.
+   - Incluye helpers genéricos (`supabaseConsultar`, `supabaseInsertar`) y
+     helpers específicos con `fetch()` nativo:
+     `obtenerArticulosSupabase()`, `obtenerCategoriasSupabase()`,
+     `obtenerEtiquetasSupabase()`, `obtenerComentariosSupabase()`,
+     `crearComentarioSupabase()`, `obtenerUsuariosSupabase()` y
+     `obtenerEventosSupabase()`.
