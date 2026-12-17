@@ -208,3 +208,50 @@ NOTAS
    - La página no carga recorrido.js; articulo.js actualiza #contadorRecorrido
      leyendo "mi_recorrido_bolivia" de localStorage.
    - Requiere servidor HTTP (Laragon); fetch() no funciona desde file://.
+
+
+=====================================================================
+REGISTRO DE CAMBIOS — Recorrido con Supabase, agenda de eventos y login rediseñado
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-17
+Rama: sprint1-nils
+
+1) recorrido.html / js/recorrido.js / js/supabase-config.js (MODIFICADOS)
+   - recorrido.html carga js/supabase-config.js. renderizarRecorrido() ahora es
+     asíncrona: cruza los ids de localStorage "mi_recorrido_bolivia" con la
+     tabla articles de Supabase (imágenes reales y piezas vigentes). Si Supabase
+     falla, usa js/datos.js como respaldo. Un contador descarta respuestas viejas.
+   - Nuevo helper obtenerArticulosPorIdsSupabase(ids) en supabase-config.js.
+   - Nueva buscarPiezaPorId(): el modal de ficha usa la caché de Supabase.
+   - Esqueleto de carga con brillo mientras llegan los datos.
+   - Fallback de imagen: si una portada falla (o no existe) la tarjeta queda
+     con fondo dorado/marfil oscuro y monograma "R · H" (clase .sin-imagen),
+     nunca un cuadro negro vacío.
+   - css/estilos.css: acordeón refinado — degradado de 5 paradas sobre la foto,
+     borde sutil que se vuelve dorado, tarjetas vecinas atenuadas, transición
+     del título (desplazamiento, tracking, línea dorada), categoría que se
+     rellena de dorado y sala que se aclara.
+2) eventos/index.html y eventos/eventos.js (NUEVOS)
+   - Agenda cultural estilo louvre.fr/es/agenda conectada a la tabla events:
+     encabezado editorial, filtros combinados por departamento y tipo de evento,
+     contador, tarjetas con imagen, sello de fecha dorado, lugar, precio y
+     descripción. Fechas formateadas sin new Date() (sin desfases de zona horaria).
+   - Usa shared/ con data-base-path="../"; imagen de respaldo si falla la portada.
+3) login.html (REDISEÑADO COMPLETO) / js/auth.js (MODIFICADO)
+   - Columna izquierda: foto de la Puerta del Sol (Wikimedia, HTTP 200) con
+     degradados y cita editorial; si falla, queda un degradado de respaldo.
+   - Corrección del autocompletado azul con input:-webkit-autofill y :autofill
+     (box-shadow inset marfil #FAF8F5, línea inferior limpia).
+   - Mejor espaciado/jerarquía, botón mostrar/ocultar con aria-pressed y tarjeta
+     de credenciales de prueba plegable (<details>) con relleno por clic.
+   - auth.js: el login consulta la tabla users de Supabase
+     (buscarUsuarioLogin) con respaldo en DB_RAICES; las credenciales de prueba
+     también se leen de Supabase.
+4) shared/layout.js (MODIFICADO): en páginas sin recorrido.js (articulo/, eventos/)
+   actualiza #contadorRecorrido leyendo localStorage.
+5) css/estilos.css: bloques de agenda de eventos y login.
+
+NOTAS
+   - index.html todavía lee la colección desde js/datos.js, cuyas URLs de imagen
+     (loremflickr.com) devuelven HTTP 401; las de Supabase ya están verificadas.
+   - Requiere servidor HTTP (Laragon); fetch() no funciona desde file://.

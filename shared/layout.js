@@ -135,6 +135,14 @@ async function inicializarLayout() {
     }
     if (typeof renderizarRecorrido === "function") {
       renderizarRecorrido();
+    } else {
+      // Páginas sin recorrido.js (articulo/, eventos/): actualizamos el contador leyendo localStorage
+      try {
+        const guardados = JSON.parse(localStorage.getItem("mi_recorrido_bolivia") || "[]");
+        $("#contadorRecorrido").text(Array.isArray(guardados) ? guardados.length : 0);
+      } catch (error) {
+        $("#contadorRecorrido").text(0);
+      }
     }
   }
 

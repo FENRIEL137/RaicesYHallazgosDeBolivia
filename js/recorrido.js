@@ -144,9 +144,8 @@ function abrirModalFicha(idPieza) {
   const idNumerico = Number(idPieza);
 
   // Buscamos la pieza completa en el catálogo visible con .find() nativo
-  const pieza = obtenerPiezasCompletas().find(function (item) {
-    return item.id === idNumerico;
-  });
+  // (primero en la caché de Supabase de recorrido.html; si no, en js/datos.js)
+  const pieza = buscarPiezaPorId(idNumerico);
 
   if (!pieza) {
     return;
@@ -333,9 +332,8 @@ function agregarARecorrido(idPieza) {
   }
 
   // Verificamos que la pieza exista en la colección visible
-  const pieza = obtenerPiezasCompletas().find(function (item) {
-    return item.id === idNumerico;
-  });
+  // (primero en la caché de Supabase de recorrido.html; si no, en js/datos.js)
+  const pieza = buscarPiezaPorId(idNumerico);
 
   if (!pieza) {
     return;
@@ -368,34 +366,110 @@ function quitarDeRecorrido(idPieza) {
 }
 
 /**
- * renderizarRecorrido()
- * Lee los IDs guardados en localStorage, los cruza con las piezas completas
- * y actualiza el contador del navbar (#contadorRecorrido). Si la página
- * actual es la vista dedicada (existe #filasRecorrido), también dibuja las
- * filas tipo acordeón horizontal. Reemplaza al antiguo panel lateral.
+ * ---------------------------------------------------------------------
+ * CONEXIÓN CON SUPABASE EN recorrido.html
+ * Los ids guardados en localStorage ("mi_recorrido_bolivia") se cruzan con
+ * la tabla articles de Supabase para traer imágenes y datos VIGENTES
+ * (publicados y sin borrado lógico). Si Supabase no responde, se usa
+ * js/datos.js como respaldo local para que la vista nunca quede vacía.
+ * ---------------------------------------------------------------------
  */
-function renderizarRecorrido() {
-  const idsGuardados = obtenerRecorridoGuardado();
-  const piezasVisibles = obtenerPiezasCompletas();
 
-  // Cruzamos los IDs guardados con las piezas completas del catálogo
-  const piezasGuardadas = [];
-  idsGuardados.forEach(function (idGuardado) {
-    const encontrada = piezasVisibles.find(function (p) {
-      return p.id === Number(idGuardado);
-    });
-    if (encontrada) {
-      piezasGuardadas.push(encontrada);
-    }
+// Piezas traídas desde Supabase (también las usa el modal de ficha)
+let piezasSupabaseCache = [];
+// Clave "1,4,7" de la última consulta, para no repetir peticiones idénticas
+let claveUltimaConsulta = "";
+// Contador para descartar respuestas viejas si se renderiza varias veces seguidas
+let tokenRenderRecorrido = 0;
+
+/**
+ * buscarPiezaPorId(idPieza)
+ * Busca primero en la caché de Supabase y, si no está, en js/datos.js.
+ */
+function buscarPiezaPorId(idPieza) {
+  const id = Number(idPieza);
+  const enCache = piezasSupabaseCache.find(function (p) {
+    return p.id === id;
   });
-
-  // Actualizamos el contador del botón "Mi Recorrido Cultural" con jQuery .text()
-  $("#contadorRecorrido").text(piezasGuardadas.length);
-
-  // Solo en recorrido.html existe el contenedor de filas: allí dibujamos la agenda
-  if (document.getElementById("filasRecorrido")) {
-    renderizarFilasRecorrido(piezasGuardadas);
+  if (enCache) {
+    return enCache;
   }
+  return obtenerPiezasCompletas().find(function (p) {
+    return p.id === id;
+  });
+}
+
+/**
+ * obtenerPiezasGuardadas(ids)
+ * Devuelve (en el orden guardado) las piezas vigentes del recorrido.
+ * Intenta Supabase; ante error de red usa datos.js.
+ */
+async function obtenerPiezasGuardadas(ids) {
+  const clave = ids.join(",");
+
+  // Misma consulta que la anterior: reutilizamos la caché
+  if (clave === claveUltimaConsulta) {
+    return ids
+      .map(function (id) { return piezasSupabaseCache.find(function (p) { return p.id === Number(id); }); })
+      .filter(Boolean);
+  }
+
+  if (typeof obtenerArticulosPorIdsSupabase === "function") {
+    try {
+      const traidas = await obtenerArticulosPorIdsSupabase(ids);
+      piezasSupabaseCache = traidas;
+      claveUltimaConsulta = clave;
+      return traidas;
+    } catch (error) {
+      console.warn("recorrido.js: Supabase no respondió, se usa datos.js", error);
+    }
+  }
+
+  // Respaldo local con js/datos.js
+  const locales = obtenerPiezasCompletas();
+  return ids
+    .map(function (id) { return locales.find(function (p) { return p.id === Number(id); }); })
+    .filter(Boolean);
+}
+
+/**
+ * renderizarRecorrido()
+ * - index.html: solo actualiza el contador del navbar (#contadorRecorrido).
+ * - recorrido.html (existe #filasRecorrido): consulta Supabase, muestra un
+ *   esqueleto mientras carga y dibuja las filas tipo acordeón horizontal.
+ */
+async function renderizarRecorrido() {
+  const idsGuardados = obtenerRecorridoGuardado();
+
+  // ----- index.html: contador con datos.js (comportamiento original) -----
+  if (!document.getElementById("filasRecorrido")) {
+    const visibles = obtenerPiezasCompletas();
+    const encontradas = idsGuardados.filter(function (id) {
+      return visibles.some(function (p) { return p.id === Number(id); });
+    });
+    $("#contadorRecorrido").text(encontradas.length);
+    return;
+  }
+
+  // ----- recorrido.html -----
+  const token = ++tokenRenderRecorrido;
+  $("#contadorRecorrido").text(idsGuardados.length); // valor provisional
+
+  if (idsGuardados.length === 0) {
+    renderizarFilasRecorrido([]);
+    return;
+  }
+
+  mostrarEsqueletoRecorrido(idsGuardados.length);
+  const piezas = await obtenerPiezasGuardadas(idsGuardados);
+
+  // Si mientras esperábamos se pidió otro render, ignoramos este resultado
+  if (token !== tokenRenderRecorrido) {
+    return;
+  }
+
+  $("#contadorRecorrido").text(piezas.length);
+  renderizarFilasRecorrido(piezas);
 }
 
 /* =====================================================================
@@ -406,17 +480,43 @@ function renderizarRecorrido() {
 const MAX_TARJETAS_POR_FILA = 5;
 
 /**
+ * estiloAnchoFila(n)
+ * Una fila incompleta ocupa solo la proporción de ranuras usadas (n de 5),
+ * así las tarjetas conservan el mismo tamaño que en las filas completas.
+ */
+function estiloAnchoFila(n) {
+  if (n >= MAX_TARJETAS_POR_FILA) {
+    return "";
+  }
+  return ' style="width: calc((100% - 4 * var(--espacio-agenda)) / 5 * ' + n + " + " + (n - 1) + ' * var(--espacio-agenda));"';
+}
+
+/**
+ * mostrarEsqueletoRecorrido(total)
+ * Tarjetas "fantasma" con brillo suave mientras llegan los datos de Supabase.
+ */
+function mostrarEsqueletoRecorrido(total) {
+  const n = Math.min(total, MAX_TARJETAS_POR_FILA);
+  let html = "";
+  for (let i = 0; i < n; i++) {
+    html += '<div class="tarjeta-agenda tarjeta-agenda--esqueleto" aria-hidden="true"></div>';
+  }
+  $("#recorridoVacio").addClass("hidden");
+  $("#filasRecorrido").html('<div class="fila-agenda"' + estiloAnchoFila(n) + ">" + html + "</div>");
+}
+
+/**
  * renderizarFilasRecorrido(piezas)
  * Divide las piezas guardadas en grupos de 5 y crea una fila (.fila-agenda)
  * por cada grupo. Cada tarjeta muestra solo: categoría, título y ubicacion_sala.
- * Si no hay piezas, muestra el estado vacío con botón para volver a explorar.
+ * Si la imagen falta o falla, la tarjeta conserva un fondo de respaldo elegante.
  */
 function renderizarFilasRecorrido(piezas) {
   const $contenedor = $("#filasRecorrido");
   const $vacio = $("#recorridoVacio");
   const $acciones = $("#accionesRecorrido");
 
-  // Limpiamos las filas previas
+  // Limpiamos las filas previas (o el esqueleto)
   $contenedor.empty();
 
   // Caso 1: recorrido vacío -> mensaje elegante y botón de regreso a la colección
@@ -434,27 +534,25 @@ function renderizarFilasRecorrido(piezas) {
   for (let inicio = 0; inicio < piezas.length; inicio += MAX_TARJETAS_POR_FILA) {
     const grupo = piezas.slice(inicio, inicio + MAX_TARJETAS_POR_FILA);
 
-    // Una fila incompleta ocupa solo la proporción de ranuras usadas (n de 5),
-    // así las tarjetas conservan el mismo tamaño que en las filas completas
-    const n = grupo.length;
-    const estiloAncho = n < MAX_TARJETAS_POR_FILA
-      ? ' style="width: calc((100% - 4 * var(--espacio-agenda)) / 5 * ' + n + ' + ' + (n - 1) + ' * var(--espacio-agenda));"'
-      : "";
-
     let htmlTarjetas = "";
     grupo.forEach(function (pieza) {
+      // Sin URL de imagen: la tarjeta ya nace en modo "sin-imagen" (fondo de respaldo)
+      const tieneImagen = Boolean(pieza.imagen_url);
+      const htmlImagen = tieneImagen
+        ? '<img class="tarjeta-agenda__img" src="' + escaparHTML(pieza.imagen_url) + '" alt="' + escaparHTML(pieza.imagen_alt) + '" loading="lazy">'
+        : "";
+
       htmlTarjetas +=
-        '<article class="tarjeta-agenda" tabindex="0" role="button" data-id="' + pieza.id + '" ' +
+        '<article class="tarjeta-agenda' + (tieneImagen ? "" : " sin-imagen") + '" tabindex="0" role="button" data-id="' + pieza.id + '" ' +
                  'aria-label="Ver ficha de ' + escaparHTML(pieza.titulo) + '">' +
           // Imagen de fondo que cubre toda la tarjeta
-          '<img class="tarjeta-agenda__img" src="' + pieza.imagen_url + '" alt="' + escaparHTML(pieza.imagen_alt) + '" ' +
-               'loading="lazy" onerror="this.style.display=\'none\'">' +
-          // Overlay oscuro degradado para legibilidad del texto
+          htmlImagen +
+          // Degradado suave para legibilidad del texto
           '<div class="tarjeta-agenda__velo"></div>' +
           '<div class="tarjeta-agenda__contenido">' +
             // 1) Categoría arriba a la izquierda
             '<span class="tarjeta-agenda__categoria">' + escaparHTML(pieza.categoria_nombre) + "</span>" +
-            '<div>' +
+            "<div>" +
               // 2) Título serif grande en blanco
               '<h3 class="tarjeta-agenda__titulo">' + escaparHTML(pieza.titulo) + "</h3>" +
               // 3) Ubicación en sala, abajo y sutil
@@ -464,9 +562,26 @@ function renderizarFilasRecorrido(piezas) {
         "</article>";
     });
 
-    $contenedor.append('<div class="fila-agenda"' + estiloAncho + ">" + htmlTarjetas + "</div>");
+    $contenedor.append('<div class="fila-agenda"' + estiloAnchoFila(grupo.length) + ">" + htmlTarjetas + "</div>");
   }
 }
+
+/**
+ * Fallback de imágenes de las tarjetas: "error" no burbujea, por eso se
+ * escucha en fase de captura. Si una imagen falla se retira y la tarjeta
+ * queda con su fondo de respaldo (.sin-imagen) en lugar de un cuadro negro.
+ */
+document.addEventListener(
+  "error",
+  function (event) {
+    const img = event.target;
+    if (img && img.tagName === "IMG" && img.classList.contains("tarjeta-agenda__img")) {
+      $(img).closest(".tarjeta-agenda").addClass("sin-imagen");
+      img.remove();
+    }
+  },
+  true
+);
 
 /* =====================================================================
    INICIALIZACIÓN GENERAL AL CARGAR EL DOM (DOMContentLoaded)

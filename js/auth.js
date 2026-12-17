@@ -71,6 +71,7 @@ function mostrarMensajeLogin(texto, esExito) {
 function alternarVisibilidadPassword() {
   const $inputPassword = $("#loginPassword");
   const $icono = $("#btnTogglePassword i");
+  const $boton = $("#btnTogglePassword");
 
   // Verificamos el tipo actual del campo contraseña
   const esOculta = $inputPassword.attr("type") === "password";
@@ -79,20 +80,56 @@ function alternarVisibilidadPassword() {
     // Mostrar contraseña en texto claro y cambiar ícono a ojo tachado
     $inputPassword.attr("type", "text");
     $icono.removeClass("bi-eye").addClass("bi-eye-slash");
+    $boton.attr("aria-pressed", "true").attr("aria-label", "Ocultar contraseña");
   } else {
     // Ocultar contraseña nuevamente y restaurar ícono de ojo normal
     $inputPassword.attr("type", "password");
     $icono.removeClass("bi-eye-slash").addClass("bi-eye");
+    $boton.attr("aria-pressed", "false").attr("aria-label", "Mostrar contraseña");
   }
 }
 
 /**
- * manejarSubmitLogin(event)
- * Valida las credenciales ingresadas en #formLogin contra DB_RAICES.users,
- * controla cuentas suspendidas (activo === false) y guarda la sesión en
- * localStorage antes de redirigir a index.html.
+ * buscarUsuarioLogin(email, password)
+ * Consulta la tabla `users` de Supabase filtrando por correo y contraseña.
+ * Devuelve el usuario (sin password_hash) o null si no hay coincidencia.
+ * Si Supabase no está disponible, usa DB_RAICES (js/datos.js) como respaldo.
  */
-function manejarSubmitLogin(event) {
+async function buscarUsuarioLogin(email, password) {
+  // 1) Fuente principal: Supabase (js/supabase-config.js)
+  if (typeof supabaseConsultar === "function") {
+    try {
+      const filas = await supabaseConsultar(
+        "users",
+        "select=id,nombre,email,rol,activo" +
+          "&email=eq." + encodeURIComponent(email) +
+          "&password_hash=eq." + encodeURIComponent(password) +
+          "&limit=1"
+      );
+      return filas.length > 0 ? filas[0] : null;
+    } catch (error) {
+      console.warn("auth.js: Supabase no respondió, se usa datos.js como respaldo", error);
+    }
+  }
+
+  // 2) Respaldo local: la base simulada de js/datos.js
+  if (typeof DB_RAICES !== "undefined") {
+    const local = DB_RAICES.users.find(function (u) {
+      return u.email.toLowerCase() === email && u.password_hash === password;
+    });
+    return local || null;
+  }
+
+  throw new Error("No hay fuente de datos disponible");
+}
+
+/**
+ * manejarSubmitLogin(event)
+ * Valida las credenciales ingresadas en #formLogin contra la tabla `users`
+ * de Supabase, controla cuentas suspendidas (activo === false) y guarda la
+ * sesión en localStorage antes de redirigir a index.html.
+ */
+async function manejarSubmitLogin(event) {
   // Evitamos que el formulario recargue la página por defecto
   event.preventDefault();
 
@@ -112,14 +149,29 @@ function manejarSubmitLogin(event) {
     return;
   }
 
-  // Buscamos coincidencia exacta de correo y contraseña en DB_RAICES.users
-  const usuarioEncontrado = DB_RAICES.users.find(function (u) {
-    return u.email.toLowerCase() === email && u.password_hash === password;
-  });
+  // Bloqueamos el botón mientras se consulta la base de datos
+  const boton = event.target.querySelector('button[type="submit"]');
+  const textoOriginal = boton.textContent;
+  boton.disabled = true;
+  boton.textContent = "Verificando...";
+
+  let usuarioEncontrado = null;
+  try {
+    // Buscamos coincidencia exacta de correo y contraseña (Supabase -> users)
+    usuarioEncontrado = await buscarUsuarioLogin(email, password);
+  } catch (error) {
+    console.error("auth.js: error al verificar credenciales", error);
+    mostrarMensajeLogin("No se pudo verificar tu cuenta. Revisa tu conexión e inténtalo de nuevo.", false);
+    boton.disabled = false;
+    boton.textContent = textoOriginal;
+    return;
+  }
 
   // Caso A: credenciales incorrectas
   if (!usuarioEncontrado) {
     mostrarMensajeLogin("Correo electrónico o contraseña incorrectos.", false);
+    boton.disabled = false;
+    boton.textContent = textoOriginal;
     return;
   }
 
@@ -129,6 +181,8 @@ function manejarSubmitLogin(event) {
       "Tu cuenta se encuentra suspendida. Contacta con la curaduría del museo.",
       false
     );
+    boton.disabled = false;
+    boton.textContent = textoOriginal;
     return;
   }
 
@@ -151,6 +205,62 @@ function manejarSubmitLogin(event) {
   setTimeout(function () {
     window.location.href = "index.html";
   }, 1000);
+}
+
+/**
+ * cargarCredencialesPrueba()
+ * Dibuja en #credencialesPrueba tres cuentas de ejemplo (administrador,
+ * usuario y cuenta suspendida) leídas de la tabla `users` de Supabase
+ * (o de DB_RAICES si no hay conexión). Un clic rellena el formulario.
+ */
+async function cargarCredencialesPrueba() {
+  const $lista = $("#credencialesPrueba");
+  let usuarios = [];
+
+  try {
+    usuarios = await supabaseConsultar("users", "select=nombre,email,password_hash,rol,activo&order=id.asc");
+  } catch (error) {
+    usuarios = typeof DB_RAICES !== "undefined" ? DB_RAICES.users : [];
+  }
+
+  // Elegimos una cuenta representativa de cada tipo con .find() nativo
+  const seleccion = [
+    usuarios.find(function (u) { return u.rol === "administrador" && u.activo; }),
+    usuarios.find(function (u) { return u.rol === "usuario" && u.activo; }),
+    usuarios.find(function (u) { return !u.activo; })
+  ].filter(Boolean);
+
+  if (seleccion.length === 0) {
+    $lista.html('<li class="opacity-60">No hay cuentas de prueba disponibles.</li>');
+    return;
+  }
+
+  $lista.empty();
+  seleccion.forEach(function (u) {
+    const etiqueta = u.activo ? u.rol : "cuenta suspendida";
+    $lista.append(
+      "<li>" +
+        '<button type="button" class="credencial-item" data-email="' + u.email + '" data-pass="' + u.password_hash + '">' +
+          '<span class="credencial-item__correo">' + u.email + "</span>" +
+          '<span class="credencial-item__meta">' + u.password_hash + ' &middot; <span class="credencial-item__rol">' + etiqueta + "</span></span>" +
+        "</button>" +
+      "</li>"
+    );
+  });
+}
+
+/**
+ * rellenarDesdeCredencial(event)
+ * Al pulsar una cuenta de prueba, copia su correo y clave en el formulario.
+ */
+function rellenarDesdeCredencial(event) {
+  const boton = event.target.closest(".credencial-item");
+  if (!boton) {
+    return;
+  }
+  document.getElementById("loginEmail").value = boton.dataset.email;
+  document.getElementById("loginPassword").value = boton.dataset.pass;
+  document.getElementById("loginPassword").focus();
 }
 
 /* =====================================================================
@@ -266,6 +376,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Evento submit nativo para validar credenciales
     formLogin.addEventListener("submit", manejarSubmitLogin);
+
+    // Credenciales de prueba (desde Supabase) y relleno con un clic
+    const listaCredenciales = document.getElementById("credencialesPrueba");
+    if (listaCredenciales) {
+      cargarCredencialesPrueba();
+      listaCredenciales.addEventListener("click", rellenarDesdeCredencial);
+    }
   }
 
   // 2) Si estamos en index.html (existe #zonaSesionUsuario), actualizamos la UI según sesión

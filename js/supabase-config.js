@@ -132,6 +132,27 @@ async function obtenerArticulosSupabase() {
 }
 
 /**
+ * obtenerArticulosPorIdsSupabase(ids)
+ * Devuelve, en el MISMO orden de "ids", los artículos vigentes (publicados y
+ * sin borrado lógico). Los ids que ya no existan se omiten. Se usa en
+ * recorrido.html para traer las piezas guardadas en localStorage.
+ */
+async function obtenerArticulosPorIdsSupabase(ids) {
+  const limpios = (ids || []).map(Number).filter(Number.isFinite);
+  if (limpios.length === 0) {
+    return [];
+  }
+
+  // Una sola petición con todos los artículos visibles (la colección es pequeña)
+  const todos = await obtenerArticulosSupabase();
+  return limpios
+    .map(function (id) {
+      return todos.find(function (a) { return a.id === id; });
+    })
+    .filter(Boolean);
+}
+
+/**
  * obtenerArticuloPorIdSupabase(id)
  * Devuelve UN artículo publicado con categoría, autor, imágenes y etiquetas
  * ya normalizados, o null si no existe / no es visible (RLS lo oculta).

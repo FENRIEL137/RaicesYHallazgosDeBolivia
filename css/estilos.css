@@ -137,15 +137,41 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   flex: 1 1 0;
   min-width: 0;                 /* permite que se contraiga por debajo de su contenido */
   overflow: hidden;             /* oculta limpiamente el texto de las tarjetas contraídas */
-  background: #222;
   cursor: pointer;
-  transition: flex 0.6s cubic-bezier(0.22, 0.8, 0.28, 1);
+  /* Fondo de respaldo (marfil oscuro con destello dorado): si la imagen tarda o falla
+     NUNCA se ve un cuadro negro vacío */
+  background:
+    radial-gradient(circle at 28% 18%, rgba(197, 160, 89, .30), transparent 58%),
+    linear-gradient(165deg, #2d2519 0%, #14110c 100%);
+  border: 1px solid rgba(197, 160, 89, .18);      /* borde sutil */
+  transition:
+    flex 0.7s cubic-bezier(0.22, 0.8, 0.28, 1),
+    border-color 0.5s ease,
+    box-shadow 0.5s ease,
+    filter 0.5s ease;
+}
+
+/* Monograma discreto detrás de todo: se nota solo cuando no hay imagen */
+.tarjeta-agenda::before {
+  content: "R · H";
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Playfair Display', serif; font-size: 3.2rem; letter-spacing: .3em;
+  color: rgba(197, 160, 89, .16);
+  pointer-events: none;
 }
 
 /* Al pasar el cursor (o enfocar con teclado) la tarjeta se expande y las demás se contraen */
 .tarjeta-agenda:hover,
 .tarjeta-agenda:focus-visible {
   flex: 3.4 1 0;
+  border-color: rgba(197, 160, 89, .85);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
+}
+
+/* Las tarjetas vecinas se atenúan para enfocar la mirada en la activa */
+.fila-agenda:hover .tarjeta-agenda:not(:hover) {
+  filter: brightness(.72) saturate(.85);
 }
 
 /* Imagen de fondo que cubre toda la tarjeta, con zoom sutil */
@@ -153,19 +179,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   position: absolute; inset: 0;
   width: 100%; height: 100%;
   object-fit: cover;
-  transition: transform 0.8s ease;
+  transition: transform 0.9s ease;
 }
-.tarjeta-agenda:hover .tarjeta-agenda__img { transform: scale(1.05); }
+.tarjeta-agenda:hover .tarjeta-agenda__img { transform: scale(1.06); }
 
-/* Overlay oscuro degradado para garantizar legibilidad */
+/* Degradado suave en varias paradas: texto legible sin "tapar" la fotografía */
 .tarjeta-agenda__velo {
   position: absolute; inset: 0;
-  background: linear-gradient(to top, rgba(15,15,15,.92) 0%, rgba(15,15,15,.45) 55%, rgba(15,15,15,.25) 100%);
-  transition: background 0.5s ease;
+  background: linear-gradient(
+    to top,
+    rgba(10, 10, 10, .94) 0%,
+    rgba(10, 10, 10, .74) 22%,
+    rgba(10, 10, 10, .38) 48%,
+    rgba(10, 10, 10, .10) 72%,
+    rgba(10, 10, 10, .30) 100%
+  );
+  transition: opacity 0.6s ease;
 }
-.tarjeta-agenda:hover .tarjeta-agenda__velo {
-  background: linear-gradient(to top, rgba(15,15,15,.85) 0%, rgba(15,15,15,.3) 60%, rgba(15,15,15,.1) 100%);
-}
+.tarjeta-agenda:hover .tarjeta-agenda__velo { opacity: .85; }
 
 /* Contenido con ancho fijo: el texto no se reacomoda al contraerse, solo se recorta */
 .tarjeta-agenda__contenido {
@@ -179,28 +210,54 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* 1) Categoría: etiqueta arriba a la izquierda (dorado sobre negro museo) */
 .tarjeta-agenda__categoria {
   align-self: flex-start;
-  background: var(--negro-museo);
+  background: rgba(15, 15, 15, .92);
   color: var(--dorado);
   border: 1px solid var(--dorado);
   padding: .45rem .8rem;
   font-size: .7rem; font-weight: 600;
   letter-spacing: .14em; text-transform: uppercase;
   white-space: nowrap;
+  transition: background .4s ease, color .4s ease;
 }
+.tarjeta-agenda:hover .tarjeta-agenda__categoria { background: var(--dorado); color: var(--negro-museo); }
 
-/* 2) Título: serif grande en blanco */
+/* 2) Título: serif grande; en hover sube un poco, se abre el tracking y aparece una línea dorada */
 .tarjeta-agenda__titulo {
+  position: relative;
   font-family: 'Playfair Display', serif;
   font-size: 1.9rem; line-height: 1.15;
   text-transform: uppercase; letter-spacing: .02em;
-  margin-bottom: .75rem;
+  margin-bottom: .75rem; padding-bottom: .75rem;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .55);
+  transition: transform .6s cubic-bezier(.22, .8, .28, 1), letter-spacing .6s ease, color .5s ease;
 }
+.tarjeta-agenda__titulo::after {
+  content: ""; position: absolute; left: 0; bottom: 0;
+  width: 56px; height: 2px; background: var(--dorado);
+  transform: scaleX(0); transform-origin: left;
+  transition: transform .6s cubic-bezier(.22, .8, .28, 1) .1s;
+}
+.tarjeta-agenda:hover .tarjeta-agenda__titulo { transform: translateY(-6px); letter-spacing: .05em; color: #F6E9C8; }
+.tarjeta-agenda:hover .tarjeta-agenda__titulo::after { transform: scaleX(1); }
 
-/* 3) Ubicación en sala: pequeña y sutil */
+/* 3) Ubicación en sala: pequeña y sutil; se aclara al activarse */
 .tarjeta-agenda__sala {
-  font-size: .8rem; color: rgba(255,255,255,.8);
+  font-size: .8rem; color: rgba(255, 255, 255, .72);
   letter-spacing: .04em;
+  transition: color .5s ease, transform .6s cubic-bezier(.22, .8, .28, 1);
 }
+.tarjeta-agenda:hover .tarjeta-agenda__sala { color: #fff; transform: translateY(-4px); }
+
+/* Esqueleto de carga: tarjetas fantasma con brillo que recorre la superficie */
+.tarjeta-agenda--esqueleto { cursor: default; pointer-events: none; }
+.tarjeta-agenda--esqueleto::before { content: ""; }
+.tarjeta-agenda--esqueleto::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(197, 160, 89, .16) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: brillo-esqueleto 1.4s ease-in-out infinite;
+}
+@keyframes brillo-esqueleto { to { transform: translateX(100%); } }
 
 /* Responsividad: en tablet/móvil la fila se vuelve un carrusel con scroll horizontal */
 @media (max-width: 1023px) {
@@ -473,3 +530,167 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .comentario-item__autor { color: #fff; font-weight: 600; }
 .comentario-item__rol { margin-left: .4rem; font-size: .6rem; letter-spacing: .15em; text-transform: uppercase; color: var(--dorado); border: 1px solid var(--dorado); padding: .05rem .4rem; }
 .articulo-comentarios .control-explora { color: var(--tinta); }
+
+
+/* =====================================================================
+   AGENDA CULTURAL (eventos/index.html) — inspirada en louvre.fr/es/agenda
+   ===================================================================== */
+
+/* ---------- Encabezado editorial ---------- */
+.eventos-encabezado { background: var(--negro-museo); color: #fff; border-bottom: 1px solid rgba(197, 160, 89, .35); }
+.eventos-encabezado__interior { max-width: 80rem; margin: 0 auto; padding: 5rem 1rem 4.5rem; }
+.eventos-encabezado__kicker { color: var(--dorado); font-size: .75rem; letter-spacing: .4em; text-transform: uppercase; margin-bottom: 1.5rem; }
+.eventos-encabezado__titulo {
+  font-family: 'Playfair Display', serif; font-weight: 400; line-height: 1.05;
+  font-size: clamp(2.6rem, 7vw, 5.5rem); letter-spacing: .02em;
+}
+.eventos-encabezado__titulo em { color: var(--dorado); }
+.eventos-encabezado__texto { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; max-width: 38rem; color: rgba(255, 255, 255, .8); line-height: 1.5; }
+
+/* ---------- Barra de filtros ---------- */
+.eventos-filtros { background: var(--marfil); border-bottom: 1px solid var(--borde); }
+.eventos-filtros__interior { max-width: 80rem; margin: 0 auto; padding: 1.5rem 1rem; }
+.eventos-filtros__etiqueta { display: block; font-size: .68rem; letter-spacing: .22em; text-transform: uppercase; color: var(--tinta-2); margin-bottom: .4rem; }
+
+/* ---------- Cartelera ---------- */
+.eventos-cartelera { max-width: 80rem; margin: 0 auto; padding: 3.5rem 1rem 5rem; background: var(--marfil); }
+.eventos-grilla { display: grid; gap: 2.5rem 2rem; grid-template-columns: 1fr; }
+@media (min-width: 768px)  { .eventos-grilla { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .eventos-grilla { grid-template-columns: repeat(3, 1fr); } }
+
+.evento-tarjeta {
+  background: var(--blanco); border: 1px solid var(--borde);
+  display: flex; flex-direction: column;
+  transition: border-color var(--transicion), transform var(--transicion), box-shadow var(--transicion);
+}
+.evento-tarjeta:hover { border-color: var(--dorado); transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0, 0, 0, .12); }
+
+.evento-tarjeta__marco {
+  position: relative; aspect-ratio: 4 / 3; overflow: hidden;
+  /* fondo de respaldo para que nunca se vea un cuadro vacío mientras carga */
+  background: linear-gradient(165deg, #2d2519 0%, #14110c 100%);
+}
+.evento-tarjeta__img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s ease; }
+.evento-tarjeta:hover .evento-tarjeta__img { transform: scale(1.06); }
+
+/* Sello de fecha: bloque dorado destacado sobre la esquina de la imagen */
+.evento-tarjeta__fecha {
+  position: absolute; top: 0; left: 0; min-width: 4.5rem;
+  background: var(--dorado); color: var(--negro-museo);
+  padding: .7rem .8rem; text-align: center; line-height: 1;
+}
+.evento-tarjeta__dias { display: block; font-family: 'Playfair Display', serif; font-size: 1.6rem; font-weight: 700; }
+.evento-tarjeta__mes { display: block; margin-top: .3rem; font-size: .7rem; font-weight: 600; letter-spacing: .25em; }
+
+.evento-tarjeta__cuerpo { padding: 1.5rem 1.5rem 1.75rem; display: flex; flex-direction: column; flex: 1; }
+.evento-tarjeta__categoria { font-size: .68rem; letter-spacing: .22em; text-transform: uppercase; color: var(--dorado-hover); margin-bottom: .6rem; }
+.evento-tarjeta__titulo { font-family: 'Playfair Display', serif; font-size: 1.55rem; line-height: 1.2; color: var(--tinta); margin-bottom: .75rem; }
+.evento-tarjeta__fecha-texto { font-size: .82rem; font-weight: 600; color: var(--dorado-hover); margin-bottom: .9rem; }
+.evento-tarjeta__fecha-texto i { margin-right: .35rem; }
+.evento-tarjeta__descripcion {
+  font-size: .9rem; line-height: 1.7; color: var(--tinta-2); margin-bottom: 1.25rem;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; flex: 1;
+}
+.evento-tarjeta__datos { list-style: none; border-top: 1px solid var(--borde); padding-top: 1rem; display: grid; gap: .55rem; font-size: .82rem; color: var(--tinta); }
+.evento-tarjeta__datos li { display: flex; gap: .6rem; align-items: flex-start; }
+.evento-tarjeta__datos i { color: var(--dorado); margin-top: .1rem; }
+
+
+/* =====================================================================
+   LOGIN REDISEÑADO (login.html)
+   ===================================================================== */
+
+/* ---------- Portada izquierda ---------- */
+.login-portada {
+  position: relative; overflow: hidden; color: #fff; min-height: 100vh;
+  /* degradado de respaldo: si la fotografía falla nunca queda un bloque roto */
+  background:
+    radial-gradient(circle at 30% 25%, rgba(197, 160, 89, .30), transparent 55%),
+    linear-gradient(165deg, #2d2519 0%, #0F0F0F 100%);
+}
+.login-portada__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.login-portada__velo {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(to top, rgba(15, 15, 15, .95) 0%, rgba(15, 15, 15, .55) 38%, rgba(15, 15, 15, .15) 70%),
+    linear-gradient(to bottom, rgba(15, 15, 15, .65) 0%, transparent 28%);
+}
+.login-portada__marca {
+  position: absolute; top: 2.5rem; left: 3rem;
+  font-family: 'Playfair Display', serif; font-size: 1.15rem; letter-spacing: .22em; text-transform: uppercase;
+  transition: color var(--transicion);
+}
+.login-portada__marca span { color: var(--dorado); }
+.login-portada__marca:hover { color: var(--dorado); }
+.login-portada__texto { position: absolute; left: 3rem; right: 3rem; bottom: 3.5rem; max-width: 30rem; }
+.login-portada__cita { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 2.1rem; line-height: 1.3; }
+.login-portada__pie { margin-top: 1.5rem; font-size: .7rem; letter-spacing: .3em; text-transform: uppercase; color: var(--dorado); }
+
+/* ---------- Panel derecho ---------- */
+.login-panel { display: flex; align-items: center; justify-content: center; padding: 3rem 1.5rem; background: var(--marfil); }
+.login-panel__interior { width: 100%; max-width: 26rem; }
+.login-volver { display: inline-flex; align-items: center; gap: .5rem; font-size: .8rem; color: var(--tinta-2); transition: color var(--transicion), gap var(--transicion); }
+.login-volver:hover { color: var(--dorado-hover); gap: .8rem; }
+
+.login-encabezado { margin-top: 3rem; margin-bottom: 2.5rem; }
+.login-encabezado__kicker { font-size: .7rem; letter-spacing: .35em; text-transform: uppercase; color: var(--dorado-hover); margin-bottom: .9rem; }
+.login-encabezado__titulo { font-family: 'Playfair Display', serif; font-size: 2.8rem; line-height: 1.1; color: var(--tinta); }
+.login-encabezado__texto { font-size: .92rem; line-height: 1.7; color: var(--tinta-2); }
+
+.login-formulario { display: grid; gap: 1.75rem; }
+.login-etiqueta { display: block; font-size: .68rem; letter-spacing: .22em; text-transform: uppercase; color: var(--tinta-2); margin-bottom: .2rem; }
+.login-mensaje { min-height: 1.25rem; font-size: .85rem; color: #B91C1C; }
+.login-boton { padding-top: 1rem; padding-bottom: 1rem; }
+.login-boton:disabled { opacity: .6; cursor: wait; }
+
+/* Campo de línea inferior: el borde se vuelve dorado al enfocar */
+.input-login { color: var(--tinta); border-bottom-color: #BDB7AC; }
+.input-login::placeholder { color: #A9A397; }
+.input-login:focus { border-bottom-color: var(--dorado); }
+
+/* Corrección del fondo azulado del autocompletado del navegador:
+   se pinta el campo con el marfil #FAF8F5 mediante una sombra interior enorme */
+.input-login:-webkit-autofill,
+.input-login:-webkit-autofill:hover,
+.input-login:-webkit-autofill:focus,
+.input-login:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #FAF8F5 inset !important;
+  box-shadow: 0 0 0 1000px #FAF8F5 inset !important;
+  -webkit-text-fill-color: var(--tinta) !important;
+  caret-color: var(--tinta);
+  border-bottom: 1px solid var(--tinta-2);
+  transition: background-color 9999s ease-in-out 0s;   /* evita el destello azul */
+}
+.input-login:autofill {                                  /* Firefox / estándar */
+  box-shadow: 0 0 0 1000px #FAF8F5 inset !important;
+  -webkit-text-fill-color: var(--tinta) !important;
+  caret-color: var(--tinta);
+}
+
+/* Botón mostrar/ocultar contraseña con área de clic cómoda */
+.btn-ojo {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  width: 2.5rem; height: 2.5rem; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--tinta-2); font-size: 1.1rem; background: transparent; border: 0;
+  transition: color var(--transicion);
+}
+.btn-ojo:hover, .btn-ojo[aria-pressed="true"] { color: var(--dorado-hover); }
+
+/* Tarjeta discreta de credenciales de prueba */
+.login-credenciales { margin-top: 2.5rem; border: 1px solid var(--borde); background: var(--blanco); font-size: .8rem; color: var(--tinta-2); }
+.login-credenciales summary {
+  cursor: pointer; padding: .85rem 1rem; list-style: none;
+  font-size: .68rem; letter-spacing: .22em; text-transform: uppercase; color: var(--dorado-hover);
+}
+.login-credenciales summary::-webkit-details-marker { display: none; }
+.login-credenciales[open] summary { border-bottom: 1px solid var(--borde); }
+.login-credenciales__ayuda { padding: .75rem 1rem 0; font-size: .75rem; }
+.login-credenciales__lista { list-style: none; padding: .5rem 1rem 1rem; display: grid; gap: .25rem; }
+.credencial-item {
+  width: 100%; text-align: left; padding: .55rem .6rem; border: 1px solid transparent; background: transparent;
+  display: flex; flex-direction: column; gap: .1rem; transition: background var(--transicion), border-color var(--transicion);
+}
+.credencial-item:hover { background: var(--marfil); border-color: var(--borde); }
+.credencial-item__correo { color: var(--tinta); font-size: .82rem; }
+.credencial-item__meta { font-size: .72rem; }
+.credencial-item__rol { text-transform: uppercase; letter-spacing: .12em; color: var(--dorado-hover); font-size: .65rem; }
