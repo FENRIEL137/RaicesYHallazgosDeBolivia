@@ -57,10 +57,12 @@ body {
   overflow: hidden; display: flex; flex-direction: column;
   transition: box-shadow var(--transicion), transform var(--transicion), border-color var(--transicion);
 }
-.tarjeta-pieza:hover {
+.tarjeta-pieza:hover,
+.tarjeta-activa {
   box-shadow: 0 14px 30px rgba(0,0,0,.12); transform: translateY(-4px);
   border-color: var(--dorado);
 }
+.tarjeta-pieza { cursor: pointer; }
 .tarjeta-pieza .marco-imagen { overflow: hidden; aspect-ratio: 4/3; background: #222; }
 .tarjeta-pieza img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease; }
 .tarjeta-pieza:hover img { transform: scale(1.06); }
@@ -113,4 +115,113 @@ body {
 /* ---------- Accesibilidad: foco visible ---------- */
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2px solid var(--dorado); outline-offset: 2px;
+}
+
+/* =====================================================================
+   VISTA "MI RECORRIDO CULTURAL" — filas tipo acordeón horizontal
+   (inspirado en https://www.louvre.fr/agenda)
+   ===================================================================== */
+
+/* Fila: contenedor flex de altura fija con espacio entre tarjetas */
+.fila-agenda {
+  --espacio-agenda: 12px;
+  display: flex;
+  gap: var(--espacio-agenda);
+  height: 480px;
+  width: 100%;
+}
+
+/* Tarjeta: todas parten con el mismo ancho (flex: 1) y recortan lo que sobresale */
+.tarjeta-agenda {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;                 /* permite que se contraiga por debajo de su contenido */
+  overflow: hidden;             /* oculta limpiamente el texto de las tarjetas contraídas */
+  background: #222;
+  cursor: pointer;
+  transition: flex 0.6s cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+/* Al pasar el cursor (o enfocar con teclado) la tarjeta se expande y las demás se contraen */
+.tarjeta-agenda:hover,
+.tarjeta-agenda:focus-visible {
+  flex: 3.4 1 0;
+}
+
+/* Imagen de fondo que cubre toda la tarjeta, con zoom sutil */
+.tarjeta-agenda__img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transition: transform 0.8s ease;
+}
+.tarjeta-agenda:hover .tarjeta-agenda__img { transform: scale(1.05); }
+
+/* Overlay oscuro degradado para garantizar legibilidad */
+.tarjeta-agenda__velo {
+  position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(15,15,15,.92) 0%, rgba(15,15,15,.45) 55%, rgba(15,15,15,.25) 100%);
+  transition: background 0.5s ease;
+}
+.tarjeta-agenda:hover .tarjeta-agenda__velo {
+  background: linear-gradient(to top, rgba(15,15,15,.85) 0%, rgba(15,15,15,.3) 60%, rgba(15,15,15,.1) 100%);
+}
+
+/* Contenido con ancho fijo: el texto no se reacomoda al contraerse, solo se recorta */
+.tarjeta-agenda__contenido {
+  position: absolute; inset: 0;
+  width: 340px; max-width: none;
+  padding: 1.5rem 1.25rem;
+  display: flex; flex-direction: column; justify-content: space-between;
+  color: #fff;
+}
+
+/* 1) Categoría: etiqueta arriba a la izquierda (dorado sobre negro museo) */
+.tarjeta-agenda__categoria {
+  align-self: flex-start;
+  background: var(--negro-museo);
+  color: var(--dorado);
+  border: 1px solid var(--dorado);
+  padding: .45rem .8rem;
+  font-size: .7rem; font-weight: 600;
+  letter-spacing: .14em; text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* 2) Título: serif grande en blanco */
+.tarjeta-agenda__titulo {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.9rem; line-height: 1.15;
+  text-transform: uppercase; letter-spacing: .02em;
+  margin-bottom: .75rem;
+}
+
+/* 3) Ubicación en sala: pequeña y sutil */
+.tarjeta-agenda__sala {
+  font-size: .8rem; color: rgba(255,255,255,.8);
+  letter-spacing: .04em;
+}
+
+/* Responsividad: en tablet/móvil la fila se vuelve un carrusel con scroll horizontal */
+@media (max-width: 1023px) {
+  .fila-agenda {
+    width: 100% !important;       /* anula el ancho proporcional de filas incompletas */
+    height: 420px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tarjeta-agenda {
+    flex: 0 0 78%;
+    scroll-snap-align: start;
+    transition: none;
+  }
+  .tarjeta-agenda:hover,
+  .tarjeta-agenda:focus-visible { flex: 0 0 78%; }
+  .tarjeta-agenda__contenido { width: 100%; }
+  .tarjeta-agenda__titulo { font-size: 1.6rem; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .tarjeta-agenda { flex-basis: 46%; }
+  .tarjeta-agenda:hover, .tarjeta-agenda:focus-visible { flex-basis: 46%; }
 }
