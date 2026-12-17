@@ -1,0 +1,65 @@
+<!-- =====================================================================
+     shared/footer.html — Pie de página museográfico (inspirado en louvre.fr)
+     Se inyecta en #footer-container mediante shared/layout.js.
+     Los enlaces usan data-href (ruta desde la raíz) y layout.js los resuelve.
+     ===================================================================== -->
+<footer class="footer-louvre" role="contentinfo">
+  <div class="footer-louvre__contenedor">
+
+    <!-- Cuatro columnas equilibradas -->
+    <div class="footer-louvre__columnas">
+
+      <!-- 1) Identidad cultural -->
+      <section>
+        <h2 class="footer-louvre__encabezado">Identidad cultural</h2>
+        <p class="footer-louvre__marca">Raíces <span>&amp;</span> Hallazgos</p>
+        <p class="footer-louvre__texto">
+          Museo virtual que reúne las piedras, los hilos y las fiestas que guardan la memoria de Bolivia:
+          arqueología, textiles, historia colonial, tradiciones vivas y paleontología.
+        </p>
+      </section>
+
+      <!-- 2) Secciones del portal -->
+      <section>
+        <h2 class="footer-louvre__encabezado">Secciones del portal</h2>
+        <ul class="footer-louvre__lista">
+          <li><a data-href="index.html" class="footer-link">Inicio</a></li>
+          <li><a data-href="index.html#exploracion" class="footer-link">Colección</a></li>
+          <li><a data-href="eventos/index.html" class="footer-link">Eventos culturales</a></li>
+          <li><a data-href="recorrido.html" class="footer-link">Mi Recorrido Cultural</a></li>
+          <li><a data-href="login.html" class="footer-link">Acceso curatorial</a></li>
+        </ul>
+      </section>
+
+      <!-- 3) Contacto UPDS Cochabamba -->
+      <section>
+        <h2 class="footer-louvre__encabezado">Contacto UPDS Cochabamba</h2>
+        <address class="footer-louvre__texto not-italic">
+          Universidad Privada Domingo Savio<br>
+          Sede Cochabamba, Bolivia<br>
+          Ingeniería de Sistemas — Diseño Web II<br>
+          <a href="mailto:contacto@raicesbolivia.bo" class="footer-link">contacto@raicesbolivia.bo</a>
+        </address>
+      </section>
+
+      <!-- 4) Créditos -->
+      <section>
+        <h2 class="footer-louvre__encabezado">Créditos</h2>
+        <ul class="footer-louvre__lista footer-louvre__lista--creditos">
+          <li>Nils Oliver Machaca Mamani</li>
+          <li>Santiago Castellon Arcos</li>
+          <li>Jorge Mercado Calcina</li>
+          <li>Gabriel Fidel Thokokary Jaldin</li>
+        </ul>
+      </section>
+
+    </div>
+
+    <!-- Línea dorada fina que se expande al cargar + créditos legales -->
+    <div class="footer-louvre__linea"></div>
+    <p class="footer-louvre__legal">
+      © 2026 Raíces y Hallazgos de Bolivia · Proyecto académico UPDS · Sprint 1
+    </p>
+
+  </div>
+</footer>

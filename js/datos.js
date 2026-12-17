@@ -105,18 +105,18 @@ const DB_RAICES = {
       category_id: 1, author_id: 4, publicado: false, deleted_at: "2026-11-20", fecha_publicacion: "2026-11-01" }
   ],
 
-  /* ---------- TABLA 6: article_images (imágenes por artículo) ---------- */
+  /* ---------- TABLA 6: article_images (imágenes por artículo verificadas HTTP 200) ---------- */
   article_images: [
-    { id: 1,  article_id: 1, url: "https://loremflickr.com/900/700/tiwanaku,ruins?lock=1",     alt_text: "Puerta del Sol en Tiwanaku",            es_principal: true,  orden: 1 },
-    { id: 2,  article_id: 2, url: "https://loremflickr.com/900/700/rock,bolivia,ruins?lock=2", alt_text: "Roca esculpida del Fuerte de Samaipata", es_principal: true,  orden: 1 },
-    { id: 3,  article_id: 3, url: "https://loremflickr.com/900/700/textile,andean,weaving?lock=3", alt_text: "Tejido jalq'a con figuras supay",   es_principal: true,  orden: 1 },
-    { id: 4,  article_id: 4, url: "https://loremflickr.com/900/700/potosi,colonial,building?lock=4", alt_text: "Fachada de la Casa de Moneda de Potosí", es_principal: true, orden: 1 },
-    { id: 5,  article_id: 5, url: "https://loremflickr.com/900/700/dinosaur,footprints?lock=5", alt_text: "Muro con huellas de dinosaurios de Cal Orck'o", es_principal: true, orden: 1 },
-    { id: 6,  article_id: 6, url: "https://loremflickr.com/900/700/inca,ruins,stone?lock=6",   alt_text: "Muros incas de Incallajta",             es_principal: true,  orden: 1 },
-    { id: 7,  article_id: 7, url: "https://loremflickr.com/900/700/carnival,mask,devil?lock=7", alt_text: "Danzarines de la Diablada de Oruro",   es_principal: true,  orden: 1 },
-    { id: 8,  article_id: 8, url: "https://loremflickr.com/900/700/mission,church,wooden?lock=8", alt_text: "Iglesia jesuítica de madera en Chiquitos", es_principal: true, orden: 1 },
-    { id: 9,  article_id: 9, url: "https://loremflickr.com/900/700/titicaca,island?lock=9",    alt_text: "Isla del Sol en el lago Titicaca",      es_principal: true,  orden: 1 },
-    { id: 10, article_id: 1, url: "https://loremflickr.com/900/700/tiwanaku,monolith?lock=10", alt_text: "Detalle del friso de la Puerta del Sol", es_principal: false, orden: 2 }
+    { id: 1,  article_id: 1, url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Slune%C4%8Dn%C3%AD_br%C3%A1na_-_Puerta_del_Sol%2C_Tiwanaku_-_panoramio_%281%29.jpg/1280px-Slune%C4%8Dn%C3%AD_br%C3%A1na_-_Puerta_del_Sol%2C_Tiwanaku_-_panoramio_%281%29.jpg", alt_text: "Puerta del Sol en Tiwanaku", es_principal: true, orden: 1 },
+    { id: 2,  article_id: 2, url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/JscFuerteSamaipata1.jpg/1280px-JscFuerteSamaipata1.jpg", alt_text: "Roca esculpida del Fuerte de Samaipata", es_principal: true, orden: 1 },
+    { id: 3,  article_id: 3, url: "https://upload.wikimedia.org/wikipedia/commons/e/e5/Thumb_IMG_0662_1024.jpg", alt_text: "Tejido andino tradicional de Bolivia", es_principal: true, orden: 1 },
+    { id: 4,  article_id: 4, url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Casa_de_la_Moneda_de_Potos%C3%AD_%28Bolivia%29.jpg/1280px-Casa_de_la_Moneda_de_Potos%C3%AD_%28Bolivia%29.jpg", alt_text: "Fachada de la Casa Nacional de Moneda de Potosí", es_principal: true, orden: 1 },
+    { id: 5,  article_id: 5, url: "https://upload.wikimedia.org/wikipedia/commons/a/a0/018_Sucre_-_Dinovoetstappen.jpg", alt_text: "Muro con huellas de dinosaurios de Cal Orck'o en Sucre", es_principal: true, orden: 1 },
+    { id: 6,  article_id: 6, url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Incallajta.jpg/1280px-Incallajta.jpg", alt_text: "Muros incas de Incallajta en Cochabamba", es_principal: true, orden: 1 },
+    { id: 7,  article_id: 7, url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Diablada_-_Carnaval_2009_at_Oruro.jpg/1280px-Diablada_-_Carnaval_2009_at_Oruro.jpg", alt_text: "Danzarines de la Diablada en el Carnaval de Oruro", es_principal: true, orden: 1 },
+    { id: 8,  article_id: 8, url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Kerk_Conception_Exterieur.jpg/1280px-Kerk_Conception_Exterieur.jpg", alt_text: "Iglesia jesuítica de madera en Concepción, Chiquitos", es_principal: true, orden: 1 },
+    { id: 9,  article_id: 9, url: "https://upload.wikimedia.org/wikipedia/commons/e/e0/Ilha_do_Sol38.jpg", alt_text: "Isla del Sol en el lago Titicaca", es_principal: true, orden: 1 },
+    { id: 10, article_id: 1, url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Monolito_Ponce_%28Tiwanaku%2C_Bolivia%29_%2836128424983%29.jpg/1280px-Monolito_Ponce_%28Tiwanaku%2C_Bolivia%29_%2836128424983%29.jpg", alt_text: "Monolito Ponce en el complejo arqueológico de Tiwanaku", es_principal: false, orden: 2 }
   ],
 
   /* ---------- TABLA 7: article_tags (relación muchos a muchos) ---------- */
