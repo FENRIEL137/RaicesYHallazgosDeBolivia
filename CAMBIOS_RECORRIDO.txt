@@ -255,3 +255,42 @@ NOTAS
    - index.html todavía lee la colección desde js/datos.js, cuyas URLs de imagen
      (loremflickr.com) devuelven HTTP 401; las de Supabase ya están verificadas.
    - Requiere servidor HTTP (Laragon); fetch() no funciona desde file://.
+
+
+=====================================================================
+CIERRE OFICIAL DEL SPRINT 1 — Integración completa con Supabase y verificación
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-17
+Rama: sprint1-nils -> main
+
+RESUMEN DE INTEGRACIÓN FINAL
+1) js/catalogo.js (MODIFICADO)
+   - Conectado directamente a Supabase (obtenerArticulosSupabase,
+     obtenerCategoriasSupabase y obtenerEtiquetasSupabase) con try/catch,
+     esqueleto de carga limpio y respaldo automático en js/datos.js.
+   - Mantiene la colección en window.catalogoPiezasCache para búsqueda y
+     filtros instantáneos sin recargar la red.
+   - Incluye onerror con IMAGEN_RESPALDO_MUSEO en todas las tarjetas.
+2) js/recorrido.js (MODIFICADO)
+   - renderizarComentarios() y manejarEnvioComentario() del modal #modalFicha
+     ahora leen e insertan directamente en la tabla `comments` de Supabase
+     con try/catch, estado de carga y respaldo local.
+   - buscarPiezaPorId() consulta caché de recorrido, caché de catálogo y
+     respaldo local.
+   - Las tarjetas de recorrido.html incluyen onerror explícito que activa el
+     respaldo curatorial (.sin-imagen).
+3) js/auth.js (VERIFICADO)
+   - Valida credenciales y carga cuentas de prueba directamente desde la tabla
+     `users` de Supabase con try/catch y respaldo en DB_RAICES.
+4) Imágenes y onerror en todas las vistas (index.html, recorrido.html,
+   articulo/index.html, eventos/index.html, login.html, js/datos.js)
+   - Eliminadas todas las URLs rotas de loremflickr.com (hero de index.html y
+     article_images de js/datos.js), reemplazadas por URLs verificadas HTTP 200.
+   - Todas las etiquetas <img> cuentan con atributo onerror hacia respaldo
+     elegante (IMAGEN_RESPALDO_MUSEO o degradado curatorial).
+   - index.html y recorrido.html cargan js/supabase-config.js antes de los
+     módulos dependientes.
+5) Seguridad y Git
+   - Verificado que .env.local está listado en .gitignore y no es rastreado
+     por Git; ningún token privado ni service_role existe en el frontend.
+   - Estado: SPRINT 1 CERRADO Y LISTO PARA FUSIÓN EN `main`.

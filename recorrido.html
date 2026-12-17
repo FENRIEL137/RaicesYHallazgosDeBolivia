@@ -65,7 +65,8 @@
     <div class="caja-modal">
       <div class="grid md:grid-cols-2">
         <div class="bg-[#0F0F0F]">
-          <img id="modalImagen" src="" alt="" class="w-full h-full object-cover max-h-[520px] md:max-h-none">
+          <img id="modalImagen" src="" alt="" class="w-full h-full object-cover max-h-[520px] md:max-h-none"
+               onerror="this.onerror=null;this.src=IMAGEN_RESPALDO_MUSEO;">
         </div>
         <div class="p-6 md:p-8 relative">
           <button id="btnCerrarModal" type="button" aria-label="Cerrar ficha" class="absolute top-4 right-4 text-xl hover:text-[#C5A059]"><i class="bi bi-x-lg"></i></button>
@@ -92,12 +93,11 @@
     </div>
   </div>
 
-  <!-- Scripts en el orden obligatorio -->
+  <!-- Scripts en el orden obligatorio: Supabase -> respaldo local -> módulos -> layout -->
+  <script src="js/supabase-config.js"></script>
   <script src="js/datos.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/catalogo.js"></script>
-  <!-- Supabase: trae las piezas vigentes guardadas en el recorrido -->
-  <script src="js/supabase-config.js"></script>
   <script src="js/recorrido.js"></script>
   <!-- layout.js va al final: inyecta navbar/footer y reactiva sesión y contador -->
   <script src="shared/layout.js"></script>

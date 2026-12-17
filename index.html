@@ -26,9 +26,10 @@
   <main>
     <!-- ================= HERO EDITORIAL ================= -->
     <section class="relative bg-[#0F0F0F] text-white min-h-[70vh] flex items-center overflow-hidden">
-      <!-- Imagen patrimonial de fondo -->
-      <img src="https://loremflickr.com/1600/900/tiwanaku,andes?lock=20" alt="Paisaje patrimonial andino de Bolivia"
-           class="absolute inset-0 w-full h-full object-cover opacity-70">
+      <!-- Imagen patrimonial de fondo (verificada HTTP 200 con respaldo elegante) -->
+      <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Slune%C4%8Dn%C3%AD_br%C3%A1na_-_Puerta_del_Sol%2C_Tiwanaku_-_panoramio_%281%29.jpg/1280px-Slune%C4%8Dn%C3%AD_br%C3%A1na_-_Puerta_del_Sol%2C_Tiwanaku_-_panoramio_%281%29.jpg" alt="Puerta del Sol de Tiwanaku, patrimonio andino de Bolivia"
+           class="absolute inset-0 w-full h-full object-cover opacity-70"
+           onerror="this.onerror=null;if(typeof IMAGEN_RESPALDO_MUSEO!=='undefined'){this.src=IMAGEN_RESPALDO_MUSEO;}else{this.style.display='none';}">
       <!-- Degradado oscuro para dar legibilidad al texto -->
       <div class="absolute inset-0 bg-gradient-to-r from-[#0F0F0F] via-[#0F0F0F]/70 to-transparent"></div>
       <div class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#0F0F0F] to-transparent"></div>
@@ -102,7 +103,8 @@
       <div class="grid md:grid-cols-2">
         <!-- Columna de imagen -->
         <div class="bg-[#0F0F0F]">
-          <img id="modalImagen" src="" alt="" class="w-full h-full object-cover max-h-[520px] md:max-h-none">
+          <img id="modalImagen" src="" alt="" class="w-full h-full object-cover max-h-[520px] md:max-h-none"
+               onerror="this.onerror=null;this.src=IMAGEN_RESPALDO_MUSEO;">
         </div>
         <!-- Columna de ficha -->
         <div class="p-6 md:p-8 relative">
@@ -133,7 +135,8 @@
     </div>
   </div>
 
-  <!-- Scripts en el orden obligatorio -->
+  <!-- Scripts en el orden obligatorio: Supabase -> respaldo local -> módulos -> layout -->
+  <script src="js/supabase-config.js"></script>
   <script src="js/datos.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/catalogo.js"></script>

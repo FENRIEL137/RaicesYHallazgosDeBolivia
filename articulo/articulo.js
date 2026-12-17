@@ -153,7 +153,7 @@ async function cargarRecomendados(articulo) {
         // Cada tarjeta es un enlace: clic => articulo/index.html?id=<nuevo_id>
         '<a href="index.html?id=' + encodeURIComponent(item.id) + '" class="carrusel-tarjeta">' +
           '<div class="carrusel-tarjeta__img">' +
-            '<img src="' + artEscaparHTML(artImagenPrincipal(item)) + '" alt="' + artEscaparHTML(item.titulo) + '" loading="lazy" data-fallback="1">' +
+            '<img src="' + artEscaparHTML(artImagenPrincipal(item)) + '" alt="' + artEscaparHTML(item.titulo) + '" loading="lazy" data-fallback="1" onerror="this.onerror=null;this.src=IMAGEN_RESPALDO_MUSEO;">' +
           "</div>" +
           '<div class="carrusel-tarjeta__cuerpo">' +
             '<p class="carrusel-tarjeta__categoria">' + artEscaparHTML(categoria) + " &middot; " + artEscaparHTML(item.departamento) + "</p>" +

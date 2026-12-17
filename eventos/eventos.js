@@ -101,7 +101,7 @@ function renderizarEventos(lista) {
     html +=
       '<article class="evento-tarjeta">' +
         '<div class="evento-tarjeta__marco">' +
-          '<img class="evento-tarjeta__img" src="' + evEscaparHTML(ev.imagen_url) + '" alt="' + evEscaparHTML(ev.titulo) + '" loading="lazy">' +
+          '<img class="evento-tarjeta__img" src="' + evEscaparHTML(ev.imagen_url) + '" alt="' + evEscaparHTML(ev.titulo) + '" loading="lazy" onerror="this.onerror=null;this.src=IMAGEN_RESPALDO_MUSEO;">' +
           // Sello de fecha destacado en dorado
           '<div class="evento-tarjeta__fecha">' +
             '<span class="evento-tarjeta__dias">' + evEscaparHTML(evRangoDias(ev)) + "</span>" +

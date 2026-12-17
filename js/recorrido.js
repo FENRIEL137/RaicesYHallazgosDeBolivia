@@ -208,23 +208,54 @@ function cerrarModalFicha() {
 
 /**
  * renderizarComentarios(idPieza)
- * Filtra DB_RAICES.comments donde article_id === idPieza y estado === "aprobado",
- * cruza cada comentario con DB_RAICES.users para obtener el nombre del autor
- * y dibuja la lista dentro de #listaComentariosModal usando jQuery.
+ * Consulta los comentarios aprobados de la pieza directamente en Supabase
+ * (obtenerComentariosSupabase) con estado de carga y try/catch.
+ * Si Supabase no responde, utiliza DB_RAICES.comments como respaldo local.
  */
-function renderizarComentarios(idPieza) {
+async function renderizarComentarios(idPieza) {
   const idNumerico = Number(idPieza);
   const $contenedorComentarios = $("#listaComentariosModal");
 
-  // Filtramos con JavaScript nativo solo los comentarios aprobados de esta pieza
-  const comentariosAprobados = DB_RAICES.comments.filter(function (comentario) {
-    return comentario.article_id === idNumerico && comentario.estado === "aprobado";
-  });
+  // Estado de carga limpio mientras llegan los comentarios
+  $contenedorComentarios.html(
+    '<p class="text-[#5C5852] italic">Cargando comentarios...</p>'
+  );
 
-  // Limpiamos el contenedor antes de volver a dibujar
+  let comentariosAprobados = [];
+
+  try {
+    if (typeof obtenerComentariosSupabase === "function") {
+      const filas = await obtenerComentariosSupabase(idNumerico);
+      comentariosAprobados = filas.map(function (c) {
+        return {
+          contenido: c.contenido,
+          created_at: c.created_at,
+          nombre_autor: c.users ? c.users.nombre : "Visitante del Museo"
+        };
+      });
+    } else {
+      throw new Error("supabase-config.js no disponible");
+    }
+  } catch (error) {
+    console.warn("recorrido.js: comentarios desde respaldo local (datos.js)", error);
+    comentariosAprobados = DB_RAICES.comments
+      .filter(function (c) {
+        return c.article_id === idNumerico && c.estado === "aprobado";
+      })
+      .map(function (c) {
+        const autor = DB_RAICES.users.find(function (u) {
+          return u.id === c.user_id;
+        });
+        return {
+          contenido: c.contenido,
+          created_at: c.created_at,
+          nombre_autor: autor ? autor.nombre : "Visitante del Museo"
+        };
+      });
+  }
+
   $contenedorComentarios.empty();
 
-  // Si todavía no hay comentarios aprobados, mostramos un mensaje sobrio
   if (comentariosAprobados.length === 0) {
     $contenedorComentarios.html(
       '<p class="text-[#5C5852] italic">Aún no hay comentarios aprobados para esta pieza.</p>'
@@ -232,17 +263,11 @@ function renderizarComentarios(idPieza) {
     return;
   }
 
-  // Recorremos los comentarios aprobados y cruzamos user_id con DB_RAICES.users
   comentariosAprobados.forEach(function (comentario) {
-    const autor = DB_RAICES.users.find(function (usuario) {
-      return usuario.id === comentario.user_id;
-    });
-    const nombreAutor = autor ? autor.nombre : "Visitante del Museo";
-
     const bloqueHTML =
       '<div class="border border-[#E5E0D8] bg-[#FAF8F5] p-3">' +
         '<div class="flex items-center justify-between gap-2 mb-1">' +
-          '<strong class="text-[#1A1A1A] font-semibold">' + escaparHTML(nombreAutor) + "</strong>" +
+          '<strong class="text-[#1A1A1A] font-semibold">' + escaparHTML(comentario.nombre_autor) + "</strong>" +
           '<span class="text-xs text-[#5C5852]">' + escaparHTML(comentario.created_at) + "</span>" +
         "</div>" +
         '<p class="text-[#1A1A1A] leading-relaxed">' + escaparHTML(comentario.contenido) + "</p>" +
@@ -256,13 +281,12 @@ function renderizarComentarios(idPieza) {
  * manejarEnvioComentario(event)
  * Gestiona el envío del formulario #formComentarioModal.
  * Solo permite comentar si existe "sesion_raices" en localStorage.
- * Inserta el nuevo comentario como "aprobado" en DB_RAICES.comments y
- * vuelve a renderizar la lista al instante.
+ * Inserta el nuevo comentario en la tabla `comments` de Supabase con try/catch
+ * (y respaldo en DB_RAICES si no hubiera conexión) y recarga la lista.
  */
-function manejarEnvioComentario(event) {
+async function manejarEnvioComentario(event) {
   event.preventDefault();
 
-  // Verificamos si el visitante tiene sesión activa en localStorage
   const sesion = obtenerSesionActiva();
   if (!sesion) {
     mostrarAlertaSistema("Debes iniciar sesión para comentar esta pieza.");
@@ -275,6 +299,7 @@ function manejarEnvioComentario(event) {
 
   const formulario = event.target;
   const campoTexto = formulario.querySelector('textarea[name="comentario"]');
+  const botonEnviar = formulario.querySelector('button[type="submit"]');
   const textoComentario = campoTexto ? campoTexto.value.trim() : "";
 
   if (!textoComentario) {
@@ -282,28 +307,46 @@ function manejarEnvioComentario(event) {
     return;
   }
 
-  // Calculamos el siguiente ID correlativo para DB_RAICES.comments
-  let nuevoId = 1;
-  DB_RAICES.comments.forEach(function (c) {
-    if (c.id >= nuevoId) {
-      nuevoId = c.id + 1;
+  if (botonEnviar) {
+    botonEnviar.disabled = true;
+  }
+
+  try {
+    if (typeof crearComentarioSupabase === "function") {
+      await crearComentarioSupabase({
+        article_id: piezaActualModalId,
+        user_id: sesion.id,
+        contenido: textoComentario,
+        estado: "aprobado"
+      });
+    } else {
+      throw new Error("supabase-config.js no disponible");
     }
-  });
+  } catch (error) {
+    console.warn("recorrido.js: guardando comentario en memoria local por error de red", error);
+    let nuevoId = 1;
+    DB_RAICES.comments.forEach(function (c) {
+      if (c.id >= nuevoId) {
+        nuevoId = c.id + 1;
+      }
+    });
+    DB_RAICES.comments.push({
+      id: nuevoId,
+      article_id: piezaActualModalId,
+      user_id: sesion.id,
+      parent_id: null,
+      contenido: textoComentario,
+      estado: "aprobado",
+      created_at: obtenerFechaHoyISO()
+    });
+  } finally {
+    if (botonEnviar) {
+      botonEnviar.disabled = false;
+    }
+  }
 
-  // Insertamos el nuevo comentario como "aprobado" en la base de datos en memoria
-  DB_RAICES.comments.push({
-    id: nuevoId,
-    article_id: piezaActualModalId,
-    user_id: sesion.id,
-    parent_id: null,
-    contenido: textoComentario,
-    estado: "aprobado",
-    created_at: obtenerFechaHoyISO()
-  });
-
-  // Limpiamos el campo de texto y actualizamos la lista de comentarios al instante
   campoTexto.value = "";
-  renderizarComentarios(piezaActualModalId);
+  await renderizarComentarios(piezaActualModalId);
   mostrarAlertaSistema("Tu comentario ha sido publicado en la ficha.");
 }
 
@@ -388,11 +431,19 @@ let tokenRenderRecorrido = 0;
  */
 function buscarPiezaPorId(idPieza) {
   const id = Number(idPieza);
-  const enCache = piezasSupabaseCache.find(function (p) {
+  const enCacheRecorrido = piezasSupabaseCache.find(function (p) {
     return p.id === id;
   });
-  if (enCache) {
-    return enCache;
+  if (enCacheRecorrido) {
+    return enCacheRecorrido;
+  }
+  if (Array.isArray(window.catalogoPiezasCache) && window.catalogoPiezasCache.length > 0) {
+    const enCatalogo = window.catalogoPiezasCache.find(function (p) {
+      return p.id === id;
+    });
+    if (enCatalogo) {
+      return enCatalogo;
+    }
   }
   return obtenerPiezasCompletas().find(function (p) {
     return p.id === id;
@@ -539,7 +590,7 @@ function renderizarFilasRecorrido(piezas) {
       // Sin URL de imagen: la tarjeta ya nace en modo "sin-imagen" (fondo de respaldo)
       const tieneImagen = Boolean(pieza.imagen_url);
       const htmlImagen = tieneImagen
-        ? '<img class="tarjeta-agenda__img" src="' + escaparHTML(pieza.imagen_url) + '" alt="' + escaparHTML(pieza.imagen_alt) + '" loading="lazy">'
+        ? '<img class="tarjeta-agenda__img" src="' + escaparHTML(pieza.imagen_url) + '" alt="' + escaparHTML(pieza.imagen_alt) + '" loading="lazy" onerror="this.onerror=null;this.closest(\'.tarjeta-agenda\').classList.add(\'sin-imagen\');this.remove();">'
         : "";
 
       htmlTarjetas +=
