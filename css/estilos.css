@@ -589,7 +589,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .evento-tarjeta__fecha-texto i { margin-right: .35rem; }
 .evento-tarjeta__descripcion {
   font-size: .9rem; line-height: 1.7; color: var(--tinta-2); margin-bottom: 1.25rem;
-  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; flex: 1;
+  display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; flex: 1;
 }
 .evento-tarjeta__datos { list-style: none; border-top: 1px solid var(--borde); padding-top: 1rem; display: grid; gap: .55rem; font-size: .82rem; color: var(--tinta); }
 .evento-tarjeta__datos li { display: flex; gap: .6rem; align-items: flex-start; }
@@ -597,7 +597,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 
 /* =====================================================================
-   LOGIN REDISEÑADO (login.html)
+   LOGIN REDISEÑADO (login/index.html)
    ===================================================================== */
 
 /* ---------- Portada izquierda ---------- */
@@ -694,3 +694,133 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .credencial-item__correo { color: var(--tinta); font-size: .82rem; }
 .credencial-item__meta { font-size: .72rem; }
 .credencial-item__rol { text-transform: uppercase; letter-spacing: .12em; color: var(--dorado-hover); font-size: .65rem; }
+
+
+/* =====================================================================
+   ESTADOS Y ANIMACIONES DE BOTONES "GUARDAR / QUITAR DE MI RECORRIDO"
+   (Catálogo, Modal de ficha técnica y Tarjetas acordeón de Mi Recorrido)
+   ===================================================================== */
+
+/* 1) Botón Guardar / Quitar en las tarjetas del catálogo (index.html) */
+.btn-agregar-recorrido {
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
+}
+.btn-agregar-recorrido.guardado {
+  background-color: var(--dorado) !important;
+  border-color: var(--dorado) !important;
+  color: var(--negro-museo) !important;
+  font-weight: 600;
+}
+.btn-agregar-recorrido.guardado:hover {
+  background-color: var(--negro-museo) !important;
+  border-color: var(--negro-museo) !important;
+  color: var(--dorado) !important;
+}
+
+/* 2) Botón marcador y botón cerrar en la cabecera del modal #modalFicha */
+.btn-modal-marcador,
+.btn-modal-cerrar {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  border: 1px solid var(--borde);
+  background: var(--blanco);
+  color: var(--tinta);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, transform 0.25s ease;
+}
+.btn-modal-marcador:hover,
+.btn-modal-cerrar:hover {
+  border-color: var(--dorado);
+  color: var(--dorado-hover);
+}
+.btn-modal-marcador.guardado {
+  background: var(--dorado);
+  border-color: var(--dorado);
+  color: var(--negro-museo);
+}
+.btn-modal-marcador.guardado:hover {
+  background: var(--negro-museo);
+  border-color: var(--negro-museo);
+  color: var(--dorado);
+}
+
+/* Animación de pulso/confirmación al guardar desde el modal */
+@keyframes pulso-marcador {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.24); }
+  70%  { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+.btn-modal-marcador.animar-pulso {
+  animation: pulso-marcador 0.45s cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+/* 3) Botón marcador en la esquina superior derecha de .tarjeta-agenda (recorrido/) */
+.tarjeta-agenda__quitar {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  z-index: 4;
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  background: rgba(15, 15, 15, .92);
+  border: 1px solid var(--dorado);
+  color: var(--dorado);
+  font-size: 1rem;
+  cursor: pointer;
+  /* Oculto mientras la tarjeta está contraída */
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.92);
+  /* Al contraerse desaparece rápido sin retraso */
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+/* Aparece suavemente solo cuando la tarjeta se expande (:hover o :focus-within) */
+.tarjeta-agenda:hover .tarjeta-agenda__quitar,
+.tarjeta-agenda:focus-within .tarjeta-agenda__quitar {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+  transition-delay: 0.28s, 0.28s, 0s, 0s;
+}
+.tarjeta-agenda__quitar:hover {
+  background: var(--dorado);
+  color: var(--negro-museo);
+}
+
+/* Animación de salida suave al quitar una pieza desde recorrido/index.html */
+.tarjeta-agenda.tarjeta-agenda--saliendo {
+  flex: 0 0 0 !important;
+  opacity: 0;
+  transform: scale(0.92);
+  border-width: 0;
+  pointer-events: none;
+  transition:
+    flex 0.42s cubic-bezier(0.22, 0.8, 0.28, 1),
+    opacity 0.32s ease,
+    transform 0.35s ease !important;
+}
+
+/* En móvil y tablet (sin acordeón hover), el botón marcador queda siempre accesible */
+@media (max-width: 1023px) {
+  .tarjeta-agenda__quitar {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+    transition-delay: 0s;
+  }
+}

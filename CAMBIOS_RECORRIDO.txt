@@ -294,3 +294,172 @@ RESUMEN DE INTEGRACIÓN FINAL
    - Verificado que .env.local está listado en .gitignore y no es rastreado
      por Git; ningún token privado ni service_role existe en el frontend.
    - Estado: SPRINT 1 CERRADO Y LISTO PARA FUSIÓN EN `main`.
+
+
+=====================================================================
+REORGANIZACIÓN MODULAR — Carpetas dedicadas recorrido/ y login/
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-17
+
+OBJETIVO
+Unificar la arquitectura modular del proyecto para que las secciones
+`recorrido/` y `login/` sigan el mismo patrón de carpetas independientes
+que `articulo/` y `eventos/`.
+
+1) Nueva carpeta `recorrido/`
+   - `recorrido.html` -> movido a `recorrido/index.html` con `data-base-path="../"`
+     en `<body>` y rutas actualizadas (`../css/estilos.css`, `../js/supabase-config.js`,
+     `../js/datos.js`, `../login/auth.js`, `../js/catalogo.js`, `recorrido.js`,
+     `../shared/layout.js`, `../index.html#exploracion`, `../articulo/index.html`).
+   - `js/recorrido.js` -> movido a `recorrido/recorrido.js`. Se actualizó
+     `abrirModalFicha()` para construir el enlace `#modalVerMas` usando la ruta
+     base (`RUTA_BASE_LAYOUT` / `data-base-path`), funcionando tanto desde la raíz
+     (`articulo/index.html?id=...`) como desde `recorrido/` (`../articulo/index.html?id=...`).
+
+2) Nueva carpeta `login/`
+   - `login.html` -> movido a `login/index.html` con `data-base-path="../"` en
+     `<body>` y rutas actualizadas (`../css/estilos.css`, `../js/supabase-config.js`,
+     `../js/datos.js`, `auth.js`, `../index.html`).
+   - `js/auth.js` -> movido a `login/auth.js`. Se agregó `obtenerRutaBaseAuth()`
+     para resolver dinámicamente `../index.html` tras el login exitoso y
+     `login/index.html` (o `../login/index.html` desde subcarpetas) en
+     `verificarSesionUI()` y en el aviso de comentarios del modal.
+
+3) Actualización de rutas compartidas y vistas
+   - `shared/navbar.html` y `shared/footer.html`: enlaces actualizados con
+     `data-href="recorrido/index.html"` y `data-href="login/index.html"`.
+   - `shared/layout.js`: `marcarEnlaceActivo()` actualizado para detectar
+     `/recorrido/`, `/login/` y `/articulo/` por carpeta.
+   - `index.html`: scripts actualizados a `login/auth.js` y `recorrido/recorrido.js`.
+   - `articulo/index.html`: enlace "Ir al login" actualizado a `../login/index.html`
+     y script actualizado a `../login/auth.js`.
+   - `eventos/index.html`: script actualizado a `../login/auth.js`.
+   - `CONTEXT.md`: documentada la estructura modular de las 4 carpetas.
+
+4) Verificación
+   - Búsqueda global en `*.html`, `*.js` y `*.css`: 0 referencias antiguas a
+     `login.html`, `recorrido.html`, `js/auth.js` o `js/recorrido.js`.
+   - Validación de sintaxis con `node --check` en `login/auth.js`,
+     `recorrido/recorrido.js` y `shared/layout.js`: sin errores.
+   - `js/datos.js` conservado y `.env.local` sin modificar.
+
+
+=====================================================================
+LIMPIEZA FINAL — Eliminación de js/datos.js (100% Supabase)
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-17
+
+1) Eliminación de `js/datos.js`
+   - Se eliminó `js/datos.js` (y las etiquetas `<script>` correspondientes en
+     `index.html`, `recorrido/index.html` y `login/index.html`).
+   - No fue necesario mover ninguna función auxiliar a `js/supabase-config.js`,
+     ya que `obtenerArticulosSupabase()` y `obtenerArticulosPorIdsSupabase()`
+     ya reemplazaban a `obtenerPiezasCompletas()`.
+
+2) Refactorización de respaldos locales obsoletos
+   - `js/catalogo.js`: eliminadas referencias a `DB_RAICES` y `obtenerPiezasCompletas()`.
+   - `login/auth.js`: eliminadas referencias a `DB_RAICES.users`; la validación
+     y las cuentas de prueba consultan exclusivamente `users` en Supabase.
+   - `recorrido/recorrido.js`: eliminadas referencias a `DB_RAICES` y
+     `obtenerPiezasCompletas()`; en `index.html`, el contador `#contadorRecorrido`
+     se calcula desde `window.catalogoPiezasCache` o `localStorage`, y los
+     comentarios consultan/insertan exclusivamente en Supabase.
+
+3) Verificación
+   - Búsqueda global en `*.html`, `*.js` y `*.css`: 0 referencias a `datos.js`,
+     `DB_RAICES` u `obtenerPiezasCompletas`.
+   - `node --check` sin errores en `js/catalogo.js`, `login/auth.js`,
+     `recorrido/recorrido.js` y `js/supabase-config.js`.
+   - Auditoría de archivos: no existen archivos huérfanos sin enlazar.
+
+
+=====================================================================
+MEJORAS DE INTERACCIÓN — Botón "Guardar / Quitar de Mi Recorrido" sincronizado
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-17
+
+OBJETIVO
+Sincronizar el estado Guardar/Quitar de "Mi Recorrido Cultural" (`mi_recorrido_bolivia`)
+en las tres vistas principales: tarjetas del catálogo, modal de ficha técnica
+(`#modalFicha`) y tarjetas acordeón de `recorrido/index.html`.
+
+1) Tarjetas del catálogo (`js/catalogo.js` y `css/estilos.css`)
+   - `renderizarCatalogo()` comprueba si cada pieza está guardada en `localStorage`
+     (`mi_recorrido_bolivia`).
+   - Estado normal: ícono `bi-bookmark-plus` y texto "GUARDAR".
+   - Estado guardado (`.btn-agregar-recorrido.guardado`): fondo y borde dorado
+     `#C5A059`, texto `#0F0F0F`, ícono `bi-bookmark-check-fill` y texto "QUITAR".
+   - Al hacer clic en la tarjeta, `alternarRecorrido()` guarda o quita la pieza,
+     muestra la alerta en `#alertaSistema`, actualiza `#contadorRecorrido` y
+     sincroniza el botón suavemente.
+
+2) Modal de ficha técnica (`index.html`, `recorrido/index.html`, `recorrido/recorrido.js`, `css/estilos.css`)
+   - Agregado botón marcador `#btnModalRecorrido` (`.btn-modal-marcador`) en la
+     esquina superior derecha junto a `#btnCerrarModal`.
+   - `abrirModalFicha()` llama a `sincronizarBotonModal()` para reflejar si la
+     pieza está guardada (`bi-bookmark-check-fill` dorado) o no (`bi-bookmark-plus`).
+   - Al guardar desde el modal se dispara la animación de confirmación `@keyframes
+     pulso-marcador` (`.animar-pulso`), se actualiza `#contadorRecorrido` y se
+     sincronizan las tarjetas del catálogo y las filas de `recorrido/index.html`.
+
+3) Tarjetas acordeón de Mi Recorrido (`recorrido/recorrido.js` y `css/estilos.css`)
+   - Agregado botón marcador `.tarjeta-agenda__quitar` en la esquina superior
+     derecha de cada `.tarjeta-agenda`.
+   - Permanece oculto (`opacity: 0; pointer-events: none`) mientras la tarjeta
+     está contraída y aparece suavemente con `transition-delay: 0.28s` solo al
+     expandirse en `:hover` / `:focus-within` (en móvil/tablet queda siempre
+     accesible).
+   - Al hacer clic detiene la propagación (`stopPropagation`) para no abrir el
+     modal, elimina la pieza de `localStorage` reutilizando `quitarDeRecorrido()`,
+     aplica la animación de salida `.tarjeta-agenda--saliendo` (`opacity: 0`,
+     `scale(0.92)`, colapso `flex: 0 0 0`) y luego reorganiza las filas de
+     máximo 5 tarjetas (o muestra `#recorridoVacio` si no quedan piezas).
+
+4) Helpers unificados en `recorrido/recorrido.js`
+   - `estaEnRecorrido(id)`, `sincronizarBotonesCatalogo()`,
+     `sincronizarBotonModal(id, animar)`, `alternarRecorrido(id)` y
+     `quitarConAnimacionAgenda(id, elementoTarjeta)`.
+   - `CONTEXT.md` actualizado con la estructura modular final y la fuente única
+     de datos en Supabase.
+
+
+=====================================================================
+CONTROL DE SESIÓN EN "MI RECORRIDO CULTURAL" Y CORRECCIÓN CSS
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-17
+
+1) Corrección de advertencia CSS (`css/estilos.css`)
+   - Se agregó la propiedad estándar `line-clamp: 4;` junto a
+     `-webkit-line-clamp: 4;` en `.evento-tarjeta__descripcion` para resolver
+     la advertencia `css(vendorPrefix)` de compatibilidad.
+
+2) Restricción de "Mi Recorrido Cultural" a usuarios con sesión activa
+   - `recorrido/recorrido.js`:
+     * Almacenamiento aislado por usuario mediante `mi_recorrido_bolivia_<user_id>`
+       (`obtenerClaveRecorridoUsuario()`), con migración única desde la antigua
+       clave general `mi_recorrido_bolivia` para mantener compatibilidad sin
+       mezclar recorridos entre cuentas.
+     * Sin sesión (`sesion_raices` inexistente), `obtenerRecorridoGuardado()`
+       devuelve siempre `[]` y `guardarRecorridoEnStorage()` no escribe nada.
+     * `agregarARecorrido()`, `quitarDeRecorrido()` y `alternarRecorrido()`
+       bloquean cualquier acción sin sesión y muestran `mostrarAlertaRequiereSesion()`
+       en `#alertaSistema` con enlace rápido a `login/index.html` resuelto según
+       `data-base-path`.
+     * `renderizarRecorrido()` sin sesión pone `0` en `#contadorRecorrido`,
+       mantiene los botones en "GUARDAR" y en `recorrido/index.html` oculta
+       `#filasRecorrido`, `#accionesRecorrido` y `#recorridoVacio` para mostrar
+       `#recorridoSinSesion`.
+   - `recorrido/index.html`:
+     * Agregado contenedor `#recorridoSinSesion` con ícono `bi-person-lock`,
+       título editorial Playfair Display ("Inicia sesión para ver tu recorrido"),
+       subtítulo y botón dorado "INICIAR SESIÓN" hacia `../login/index.html`.
+   - `login/auth.js`:
+     * `cerrarSesionUsuario()` reinicia `#contadorRecorrido` a `0`, invoca
+       `renderizarRecorrido()` (mostrando `#recorridoSinSesion` al instante si
+       el usuario está en `recorrido/index.html`) y llama a
+       `sincronizarBotonesCatalogo()` para devolver las tarjetas a "GUARDAR".
+   - `js/catalogo.js`, `shared/layout.js` y `articulo/articulo.js`:
+     * Actualizados para leer el contador y estado de botones exclusivamente
+       cuando existe `sesion_raices`, usando `mi_recorrido_bolivia_<user_id>`.
+   - `CONTEXT.md`: actualizado reflejando el control de sesión y almacenamiento
+     por usuario.

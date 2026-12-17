@@ -341,11 +341,18 @@ function inicializarComentarios() {
    4. CONTADOR DEL NAVBAR (esta página no carga recorrido.js)
    ===================================================================== */
 
-/** actualizarContadorRecorrido(): cuenta los ids guardados en "mi_recorrido_bolivia". */
+/** actualizarContadorRecorrido(): cuenta los ids guardados del usuario con sesión activa (0 si no hay sesión). */
 function actualizarContadorRecorrido() {
   try {
-    const lista = JSON.parse(localStorage.getItem("mi_recorrido_bolivia") || "[]");
-    $("#contadorRecorrido").text(Array.isArray(lista) ? lista.length : 0);
+    const sesion = JSON.parse(localStorage.getItem("sesion_raices") || "null");
+    if (sesion && sesion.id) {
+      const claveUsuario = "mi_recorrido_bolivia_" + sesion.id;
+      const crudo = localStorage.getItem(claveUsuario) ?? localStorage.getItem("mi_recorrido_bolivia") ?? "[]";
+      const lista = JSON.parse(crudo);
+      $("#contadorRecorrido").text(Array.isArray(lista) ? lista.length : 0);
+    } else {
+      $("#contadorRecorrido").text(0);
+    }
   } catch (error) {
     $("#contadorRecorrido").text(0);
   }

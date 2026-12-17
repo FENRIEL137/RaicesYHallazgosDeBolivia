@@ -1,6 +1,6 @@
 /* =====================================================================
    js/catalogo.js — Buscador instantáneo, filtros combinables y catálogo
-   conectado a Supabase (con respaldo local en js/datos.js)
+   conectado directamente a Supabase (js/supabase-config.js)
    Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
    Regla híbrida:
      - JavaScript Nativo: eventos (addEventListener), lectura por ID,
@@ -107,11 +107,40 @@ function renderizarCatalogo(listaPiezas) {
   // Caso 2: Hay piezas para mostrar, ocultamos el aviso de sin resultados
   $mensajeVacio.fadeOut(150);
 
+  // Leemos los IDs guardados del usuario autenticado (sin sesión siempre queda vacío = "GUARDAR")
+  let idsEnRecorrido = [];
+  if (typeof obtenerRecorridoGuardado === "function") {
+    idsEnRecorrido = obtenerRecorridoGuardado();
+  } else {
+    try {
+      const sesionActiva = JSON.parse(localStorage.getItem("sesion_raices") || "null");
+      if (sesionActiva && sesionActiva.id) {
+        const crudo = JSON.parse(
+          localStorage.getItem("mi_recorrido_bolivia_" + sesionActiva.id) || "[]"
+        );
+        idsEnRecorrido = Array.isArray(crudo) ? crudo : [];
+      }
+    } catch (error) {
+      idsEnRecorrido = [];
+    }
+  }
+
   listaPiezas.forEach(function (pieza) {
     let htmlEtiquetas = "";
     (pieza.etiquetas || []).forEach(function (tag) {
       htmlEtiquetas += '<span class="chip">' + tag.nombre + "</span>";
     });
+
+    // Verificamos si esta pieza ya está guardada en "Mi Recorrido Cultural"
+    const estaGuardada = idsEnRecorrido.some(function (idGuardado) {
+      return Number(idGuardado) === Number(pieza.id);
+    });
+    const claseBotonGuardado = estaGuardada ? " guardado" : "";
+    const iconoBoton = estaGuardada ? "bi-bookmark-check-fill" : "bi-bookmark-plus";
+    const textoBoton = estaGuardada ? "Quitar" : "Guardar";
+    const tituloBoton = estaGuardada
+      ? "Quitar de Mi Recorrido Cultural"
+      : "Guardar en Mi Recorrido Cultural";
 
     const tarjetaHTML =
       '<article class="tarjeta-pieza rounded-none">' +
@@ -144,8 +173,8 @@ function renderizarCatalogo(listaPiezas) {
             '<button type="button" class="btn-ver-ficha btn-dorado flex-1 text-center" data-id="' + pieza.id + '">' +
               '<i class="bi bi-eye"></i> Ver ficha' +
             "</button>" +
-            '<button type="button" class="btn-agregar-recorrido btn-contorno !text-[#1A1A1A] !border-[#1A1A1A] hover:!bg-[#0F0F0F] hover:!text-[#C5A059]" data-id="' + pieza.id + '" title="Guardar en Mi Recorrido Cultural">' +
-              '<i class="bi bi-bookmark-plus"></i> Guardar' +
+            '<button type="button" class="btn-agregar-recorrido' + claseBotonGuardado + ' btn-contorno !text-[#1A1A1A] !border-[#1A1A1A] hover:!bg-[#0F0F0F] hover:!text-[#C5A059]" data-id="' + pieza.id + '" title="' + tituloBoton + '" aria-pressed="' + (estaGuardada ? "true" : "false") + '">' +
+              '<i class="bi ' + iconoBoton + '"></i> ' + textoBoton +
             "</button>" +
           "</div>" +
         "</div>" +
@@ -203,7 +232,6 @@ function filtrarCatalogo() {
 /**
  * cargarCatalogoDesdeSupabase()
  * Consulta en paralelo articles, categories y tags desde Supabase con try/catch.
- * Si no hay conexión o falla el servidor, recurre automáticamente a js/datos.js.
  */
 async function cargarCatalogoDesdeSupabase() {
   mostrarEstadoCargaCatalogo();
@@ -227,10 +255,10 @@ async function cargarCatalogoDesdeSupabase() {
     catalogoCategoriasCache = resultados[1];
     catalogoEtiquetasCache = resultados[2];
   } catch (error) {
-    console.warn("catalogo.js: Supabase no respondió, se usa respaldo local (datos.js)", error);
-    window.catalogoPiezasCache = typeof obtenerPiezasCompletas === "function" ? obtenerPiezasCompletas() : [];
-    catalogoCategoriasCache = typeof DB_RAICES !== "undefined" ? DB_RAICES.categories : [];
-    catalogoEtiquetasCache = typeof DB_RAICES !== "undefined" ? DB_RAICES.tags : [];
+    console.error("catalogo.js: error al consultar Supabase", error);
+    window.catalogoPiezasCache = [];
+    catalogoCategoriasCache = [];
+    catalogoEtiquetasCache = [];
   }
 
   cargarSelectoresFiltros(

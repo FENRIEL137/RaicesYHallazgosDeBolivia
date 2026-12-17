@@ -1,11 +1,11 @@
 /* =====================================================================
-   js/auth.js — Autenticación de usuarios, visibilidad de contraseña y
+   login/auth.js — Autenticación de usuarios, visibilidad de contraseña y
    control de sesión activa en la interfaz
    Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
 
    Regla híbrida obligatoria:
      - JavaScript Nativo (ES6): registro de eventos (addEventListener),
-       validación de campos, búsqueda en DB_RAICES.users (.find()) y
+       validación de campos, consulta a Supabase (`users`) y
        persistencia de sesión en localStorage.
      - jQuery ($): manipulación del DOM (.attr(), .html(), .text(),
        .addClass(), .removeClass(), .show(), .hide()) y efectos visuales
@@ -14,6 +14,23 @@
 
 // Clave utilizada en localStorage para almacenar la sesión del usuario
 const CLAVE_SESION_AUTH = "sesion_raices";
+
+/**
+ * obtenerRutaBaseAuth()
+ * Devuelve el prefijo hacia la raíz del proyecto ("" en la raíz o "../" en
+ * subcarpetas como login/, recorrido/, eventos/ y articulo/).
+ * Prioriza el atributo data-base-path del <body> o RUTA_BASE_LAYOUT.
+ */
+function obtenerRutaBaseAuth() {
+  const prefijoBody = document.body ? document.body.getAttribute("data-base-path") : null;
+  if (prefijoBody !== null) {
+    return prefijoBody === "" || prefijoBody.endsWith("/") ? prefijoBody : prefijoBody + "/";
+  }
+  if (typeof RUTA_BASE_LAYOUT !== "undefined") {
+    return RUTA_BASE_LAYOUT;
+  }
+  return "";
+}
 
 /* =====================================================================
    FUNCIONES AUXILIARES DE SESIÓN Y MENSAJES VISUALES
@@ -60,7 +77,7 @@ function mostrarMensajeLogin(texto, esExito) {
 }
 
 /* =====================================================================
-   1. LÓGICA DE LOGIN (login.html)
+   1. LÓGICA DE LOGIN (login/index.html)
    ===================================================================== */
 
 /**
@@ -93,34 +110,20 @@ function alternarVisibilidadPassword() {
  * buscarUsuarioLogin(email, password)
  * Consulta la tabla `users` de Supabase filtrando por correo y contraseña.
  * Devuelve el usuario (sin password_hash) o null si no hay coincidencia.
- * Si Supabase no está disponible, usa DB_RAICES (js/datos.js) como respaldo.
  */
 async function buscarUsuarioLogin(email, password) {
-  // 1) Fuente principal: Supabase (js/supabase-config.js)
-  if (typeof supabaseConsultar === "function") {
-    try {
-      const filas = await supabaseConsultar(
-        "users",
-        "select=id,nombre,email,rol,activo" +
-          "&email=eq." + encodeURIComponent(email) +
-          "&password_hash=eq." + encodeURIComponent(password) +
-          "&limit=1"
-      );
-      return filas.length > 0 ? filas[0] : null;
-    } catch (error) {
-      console.warn("auth.js: Supabase no respondió, se usa datos.js como respaldo", error);
-    }
+  if (typeof supabaseConsultar !== "function") {
+    throw new Error("supabase-config.js no está disponible");
   }
 
-  // 2) Respaldo local: la base simulada de js/datos.js
-  if (typeof DB_RAICES !== "undefined") {
-    const local = DB_RAICES.users.find(function (u) {
-      return u.email.toLowerCase() === email && u.password_hash === password;
-    });
-    return local || null;
-  }
-
-  throw new Error("No hay fuente de datos disponible");
+  const filas = await supabaseConsultar(
+    "users",
+    "select=id,nombre,email,rol,activo" +
+      "&email=eq." + encodeURIComponent(email) +
+      "&password_hash=eq." + encodeURIComponent(password) +
+      "&limit=1"
+  );
+  return filas.length > 0 ? filas[0] : null;
 }
 
 /**
@@ -203,15 +206,15 @@ async function manejarSubmitLogin(event) {
   );
 
   setTimeout(function () {
-    window.location.href = "index.html";
+    window.location.href = obtenerRutaBaseAuth() + "index.html";
   }, 1000);
 }
 
 /**
  * cargarCredencialesPrueba()
  * Dibuja en #credencialesPrueba tres cuentas de ejemplo (administrador,
- * usuario y cuenta suspendida) leídas de la tabla `users` de Supabase
- * (o de DB_RAICES si no hay conexión). Un clic rellena el formulario.
+ * usuario y cuenta suspendida) leídas de la tabla `users` de Supabase.
+ * Un clic rellena el formulario.
  */
 async function cargarCredencialesPrueba() {
   const $lista = $("#credencialesPrueba");
@@ -220,7 +223,8 @@ async function cargarCredencialesPrueba() {
   try {
     usuarios = await supabaseConsultar("users", "select=nombre,email,password_hash,rol,activo&order=id.asc");
   } catch (error) {
-    usuarios = typeof DB_RAICES !== "undefined" ? DB_RAICES.users : [];
+    console.error("auth.js: no se pudieron cargar las cuentas de prueba desde Supabase", error);
+    usuarios = [];
   }
 
   // Elegimos una cuenta representativa de cada tipo con .find() nativo
@@ -269,11 +273,26 @@ function rellenarDesdeCredencial(event) {
 
 /**
  * cerrarSesionUsuario()
- * Elimina "sesion_raices" de localStorage y refresca la interfaz al instante.
+ * Elimina "sesion_raices" de localStorage, refresca la interfaz al instante,
+ * reinicia el contador de Mi Recorrido a 0 y actualiza la vista actual
+ * (mostrando #recorridoSinSesion si el usuario está en recorrido/index.html
+ * o devolviendo los botones del catálogo a "GUARDAR").
  */
 function cerrarSesionUsuario() {
   localStorage.removeItem(CLAVE_SESION_AUTH);
   verificarSesionUI();
+
+  // Reiniciamos el contador de Mi Recorrido Cultural a 0 al cerrar sesión
+  $("#contadorRecorrido").text(0);
+
+  // Si está cargado recorrido.js, re-renderizamos el recorrido (muestra #recorridoSinSesion en recorrido/)
+  if (typeof renderizarRecorrido === "function") {
+    renderizarRecorrido();
+  }
+  // Aseguramos que cualquier botón del catálogo vuelva al estado "GUARDAR"
+  if (typeof sincronizarBotonesCatalogo === "function") {
+    sincronizarBotonesCatalogo();
+  }
 
   // Si existe la alerta flotante del museo, informamos el cierre de sesión
   if ($("#alertaSistema").length > 0) {
@@ -336,9 +355,13 @@ function verificarSesionUI() {
     }
   } else {
     // --- VISITANTE SIN SESIÓN ---
-    // Mostramos el botón de acceso hacia login.html
+    // Calculamos la ruta base para enlazar correctamente a login/index.html desde raíz o subcarpetas
+    const rutaBase = obtenerRutaBaseAuth();
+    const urlLogin = rutaBase + "login/index.html";
+
+    // Mostramos el botón de acceso hacia login/index.html
     const htmlAcceso =
-      '<a href="login.html" class="btn-contorno inline-flex items-center gap-2">' +
+      '<a href="' + urlLogin + '" class="btn-contorno inline-flex items-center gap-2">' +
         '<i class="bi bi-person"></i>' +
         '<span>Acceso Curatorial / Iniciar Sesión</span>' +
       "</a>";
@@ -351,7 +374,7 @@ function verificarSesionUI() {
       $formComentario.after(
         '<div id="avisoLoginComentario" class="border border-[#E5E0D8] bg-[#FAF8F5] p-4 text-sm text-[#5C5852]">' +
           '<p class="mb-2">Inicia sesión para compartir tus comentarios sobre esta pieza.</p>' +
-          '<a href="login.html" class="text-[#9E7B36] font-semibold underline hover:text-[#0F0F0F] transition">' +
+          '<a href="' + urlLogin + '" class="text-[#9E7B36] font-semibold underline hover:text-[#0F0F0F] transition">' +
             '<i class="bi bi-box-arrow-in-right"></i> Iniciar sesión para comentar' +
           "</a>" +
         "</div>"
@@ -365,7 +388,7 @@ function verificarSesionUI() {
    ===================================================================== */
 
 document.addEventListener("DOMContentLoaded", function () {
-  // 1) Si estamos en login.html (existe #formLogin), activamos eventos de acceso
+  // 1) Si estamos en login/index.html (existe #formLogin), activamos eventos de acceso
   const formLogin = document.getElementById("formLogin");
   if (formLogin) {
     // Evento click nativo para mostrar/ocultar contraseña

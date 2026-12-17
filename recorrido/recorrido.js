@@ -1,12 +1,12 @@
 /* =====================================================================
-   js/recorrido.js — Interactividad curatorial, modal de ficha técnica,
+   recorrido/recorrido.js — Interactividad curatorial, modal de ficha técnica,
    comentarios por pieza y lista dinámica "Mi Recorrido Cultural"
    Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
 
    Regla híbrida obligatoria:
      - JavaScript Nativo (ES6): registro de eventos (addEventListener),
        acceso por ID (document.getElementById), manejo de localStorage
-       y filtrado/búsqueda sobre DB_RAICES (.find(), .filter(), .forEach()).
+       y filtrado/búsqueda sobre los datos de Supabase (.find(), .filter(), .forEach()).
      - jQuery ($): manipulación expresiva del DOM (.addClass(), .removeClass(),
        .html(), .append(), .text(), .attr(), .empty()) y transiciones
        visuales (.fadeIn(), .fadeOut(), .delay()).
@@ -16,38 +16,93 @@
 const CLAVE_RECORRIDO = "mi_recorrido_bolivia";
 const CLAVE_SESION = "sesion_raices";
 
-// Almacena el ID de la pieza abierta actualmente en el modal de ficha técnica
+// Almacena el ID y objeto de la pieza abierta actualmente en el modal de ficha técnica
 let piezaActualModalId = null;
+let piezaActualModalObj = null;
 
 /* =====================================================================
    FUNCIONES AUXILIARES (localStorage, sesión y alertas del sistema)
    ===================================================================== */
 
 /**
- * mostrarAlertaSistema(mensaje)
+ * mostrarAlertaSistema(mensaje, esHTML)
  * Muestra una notificación flotante estilo Louvre en #alertaSistema
- * encadenando jQuery: .text() -> .fadeIn() -> .delay() -> .fadeOut().
+ * encadenando jQuery: .text()/.html() -> .fadeIn() -> .delay() -> .fadeOut().
  */
-function mostrarAlertaSistema(mensaje) {
-  $("#alertaSistema")
-    .stop(true, true) // Detiene animaciones previas si el usuario hace varios clics
-    .text(mensaje)
-    .fadeIn(250)
-    .delay(2400)
-    .fadeOut(400);
+function mostrarAlertaSistema(mensaje, esHTML) {
+  const $alerta = $("#alertaSistema").stop(true, true);
+  if (esHTML) {
+    $alerta.html(mensaje);
+  } else {
+    $alerta.text(mensaje);
+  }
+  $alerta.fadeIn(250).delay(esHTML ? 3200 : 2400).fadeOut(400);
+}
+
+/**
+ * mostrarAlertaRequiereSesion()
+ * Informa al visitante que debe iniciar sesión para guardar hallazgos,
+ * incluyendo un enlace rápido a login/index.html resuelto según data-base-path.
+ */
+function mostrarAlertaRequiereSesion() {
+  const prefijo =
+    typeof RUTA_BASE_LAYOUT !== "undefined"
+      ? RUTA_BASE_LAYOUT
+      : (document.body ? document.body.getAttribute("data-base-path") || "" : "");
+  const prefijoNormalizado =
+    prefijo === "" || prefijo.endsWith("/") ? prefijo : prefijo + "/";
+
+  const mensajeHTML =
+    '<span>Inicia sesión para guardar hallazgos en tu recorrido cultural.</span>' +
+    '<a href="' + prefijoNormalizado + 'login/index.html" class="underline text-[#C5A059] font-semibold ml-2 hover:text-white transition">Iniciar sesión</a>';
+
+  mostrarAlertaSistema(mensajeHTML, true);
+}
+
+/**
+ * obtenerClaveRecorridoUsuario()
+ * Devuelve la clave de localStorage exclusiva del usuario autenticado
+ * ("mi_recorrido_bolivia_<user_id>"), o null si no hay sesión activa.
+ */
+function obtenerClaveRecorridoUsuario() {
+  const sesion = obtenerSesionActiva();
+  if (!sesion || !sesion.id) {
+    return null;
+  }
+  return CLAVE_RECORRIDO + "_" + sesion.id;
 }
 
 /**
  * obtenerRecorridoGuardado()
- * Lee desde localStorage el arreglo de IDs de piezas guardadas en
- * "mi_recorrido_bolivia". Si no existe o falla el JSON, devuelve [].
+ * Lee desde localStorage el arreglo de IDs guardados por el usuario con sesión
+ * activa ("mi_recorrido_bolivia_<user_id>").
+ * - Si NO hay sesión iniciada, devuelve siempre [].
+ * - Si el usuario aún no tiene clave propia pero existe la clave general anterior
+ *   ("mi_recorrido_bolivia"), la migra limpiamente a su clave personal.
  */
 function obtenerRecorridoGuardado() {
+  const claveUsuario = obtenerClaveRecorridoUsuario();
+  if (!claveUsuario) {
+    return [];
+  }
+
   try {
-    const datosCrudos = localStorage.getItem(CLAVE_RECORRIDO);
-    if (!datosCrudos) {
+    let datosCrudos = localStorage.getItem(claveUsuario);
+
+    // Compatibilidad limpia: migramos la antigua clave general una sola vez
+    if (datosCrudos === null) {
+      const datosAntiguos = localStorage.getItem(CLAVE_RECORRIDO);
+      if (datosAntiguos) {
+        const listaAntigua = JSON.parse(datosAntiguos);
+        if (Array.isArray(listaAntigua)) {
+          localStorage.setItem(claveUsuario, JSON.stringify(listaAntigua));
+          localStorage.removeItem(CLAVE_RECORRIDO);
+          return listaAntigua;
+        }
+      }
       return [];
     }
+
     const lista = JSON.parse(datosCrudos);
     return Array.isArray(lista) ? lista : [];
   } catch (error) {
@@ -56,11 +111,99 @@ function obtenerRecorridoGuardado() {
 }
 
 /**
+ * estaEnRecorrido(idPieza)
+ * Devuelve true si el ID de la pieza está guardado en "mi_recorrido_bolivia".
+ */
+function estaEnRecorrido(idPieza) {
+  const idNumerico = Number(idPieza);
+  return obtenerRecorridoGuardado().some(function (idGuardado) {
+    return Number(idGuardado) === idNumerico;
+  });
+}
+
+/**
+ * sincronizarBotonesCatalogo()
+ * Recorre los botones .btn-agregar-recorrido visibles en el catálogo y
+ * sincroniza su clase .guardado, ícono y texto ("Guardar" / "Quitar") con localStorage.
+ */
+function sincronizarBotonesCatalogo() {
+  const idsGuardados = obtenerRecorridoGuardado();
+
+  $(".btn-agregar-recorrido").each(function () {
+    const $btn = $(this);
+    const idBtn = Number($btn.attr("data-id"));
+    const guardado = idsGuardados.some(function (id) {
+      return Number(id) === idBtn;
+    });
+
+    if (guardado) {
+      $btn
+        .addClass("guardado")
+        .attr("aria-pressed", "true")
+        .attr("title", "Quitar de Mi Recorrido Cultural")
+        .html('<i class="bi bi-bookmark-check-fill"></i> Quitar');
+    } else {
+      $btn
+        .removeClass("guardado")
+        .attr("aria-pressed", "false")
+        .attr("title", "Guardar en Mi Recorrido Cultural")
+        .html('<i class="bi bi-bookmark-plus"></i> Guardar');
+    }
+  });
+}
+
+/**
+ * sincronizarBotonModal(idPieza, animar)
+ * Actualiza el botón marcador #btnModalRecorrido dentro de #modalFicha.
+ * Si animar es true (al guardar), dispara la animación CSS de pulso.
+ */
+function sincronizarBotonModal(idPieza, animar) {
+  const $btnModal = $("#btnModalRecorrido");
+  if ($btnModal.length === 0) {
+    return;
+  }
+
+  const guardado = estaEnRecorrido(idPieza);
+
+  if (guardado) {
+    $btnModal
+      .addClass("guardado")
+      .attr("aria-pressed", "true")
+      .attr("title", "Quitar de Mi Recorrido Cultural")
+      .attr("aria-label", "Quitar de Mi Recorrido Cultural")
+      .html('<i class="bi bi-bookmark-check-fill"></i>');
+
+    if (animar) {
+      $btnModal.removeClass("animar-pulso");
+      // Forzamos reflow para reiniciar la animación si se pulsa de nuevo
+      void $btnModal[0].offsetWidth;
+      $btnModal.addClass("animar-pulso");
+      setTimeout(function () {
+        $btnModal.removeClass("animar-pulso");
+      }, 460);
+    }
+  } else {
+    $btnModal
+      .removeClass("guardado animar-pulso")
+      .attr("aria-pressed", "false")
+      .attr("title", "Guardar en Mi Recorrido Cultural")
+      .attr("aria-label", "Guardar en Mi Recorrido Cultural")
+      .html('<i class="bi bi-bookmark-plus"></i>');
+  }
+}
+
+/**
  * guardarRecorridoEnStorage(listaIds)
- * Persiste en localStorage el arreglo de IDs bajo la clave "mi_recorrido_bolivia".
+ * Persiste en localStorage el arreglo de IDs bajo la clave del usuario activo.
+ * Si no hay sesión iniciada, no escribe nada en localStorage.
  */
 function guardarRecorridoEnStorage(listaIds) {
-  localStorage.setItem(CLAVE_RECORRIDO, JSON.stringify(listaIds));
+  const claveUsuario = obtenerClaveRecorridoUsuario();
+  if (!claveUsuario) {
+    return false;
+  }
+  localStorage.setItem(claveUsuario, JSON.stringify(listaIds));
+  return true;
 }
 
 /**
@@ -72,11 +215,17 @@ function obtenerSesionActiva() {
   try {
     const sesionCruda = localStorage.getItem(CLAVE_SESION);
     if (!sesionCruda) {
-      return null;
+      if (piezaActualModalObj && piezaActualModalObj.id === id) {
+    return piezaActualModalObj;
+  }
+  return null;
     }
     return JSON.parse(sesionCruda);
   } catch (error) {
-    return null;
+    if (piezaActualModalObj && piezaActualModalObj.id === id) {
+    return piezaActualModalObj;
+  }
+  return null;
   }
 }
 
@@ -136,23 +285,23 @@ function inicializarHoverCuratorial() {
 
 /**
  * abrirModalFicha(idPieza)
- * Busca la pieza por ID en obtenerPiezasCompletas(), rellena todos los
+ * Busca la pieza por ID en las cachés de Supabase, rellena todos los
  * campos de la ficha técnica con jQuery, carga sus comentarios aprobados
  * y despliega #modalFicha con .fadeIn(250).
  */
 function abrirModalFicha(idPieza) {
   const idNumerico = Number(idPieza);
 
-  // Buscamos la pieza completa en el catálogo visible con .find() nativo
-  // (primero en la caché de Supabase de recorrido.html; si no, en js/datos.js)
+  // Buscamos la pieza completa en la caché cargada desde Supabase
   const pieza = buscarPiezaPorId(idNumerico);
 
   if (!pieza) {
     return;
   }
 
-  // Guardamos el ID de la pieza activa para asociar nuevos comentarios
+  // Guardamos el ID y referencia de la pieza activa para comentarios y botón marcador
   piezaActualModalId = pieza.id;
+  piezaActualModalObj = pieza;
 
   // Rellenamos los campos de la ficha técnica usando jQuery
   $("#modalImagen")
@@ -165,8 +314,12 @@ function abrirModalFicha(idPieza) {
   $("#modalTitulo").text(pieza.titulo);
   $("#modalContenido").text(pieza.contenido);
 
-  // Botón "Ver más": enlaza a la página completa del artículo con su id en la URL
-  $("#modalVerMas").attr("href", "articulo/index.html?id=" + pieza.id);
+  // Botón "Ver más": enlaza a la página completa del artículo respetando data-base-path
+  const prefijoBaseRecorrido =
+    typeof RUTA_BASE_LAYOUT !== "undefined"
+      ? RUTA_BASE_LAYOUT
+      : (document.body.getAttribute("data-base-path") || "");
+  $("#modalVerMas").attr("href", prefijoBaseRecorrido + "articulo/index.html?id=" + pieza.id);
 
   // Construimos los chips de etiquetas temáticas y los inyectamos con .html()
   let htmlEtiquetas = "";
@@ -174,6 +327,9 @@ function abrirModalFicha(idPieza) {
     htmlEtiquetas += '<span class="chip">' + escaparHTML(etiqueta.nombre) + "</span>";
   });
   $("#modalEtiquetas").html(htmlEtiquetas);
+
+  // Sincronizamos el botón marcador del modal según si la pieza ya está guardada
+  sincronizarBotonModal(pieza.id, false);
 
   // Renderizamos los comentarios aprobados de esta pieza
   renderizarComentarios(pieza.id);
@@ -210,7 +366,6 @@ function cerrarModalFicha() {
  * renderizarComentarios(idPieza)
  * Consulta los comentarios aprobados de la pieza directamente en Supabase
  * (obtenerComentariosSupabase) con estado de carga y try/catch.
- * Si Supabase no responde, utiliza DB_RAICES.comments como respaldo local.
  */
 async function renderizarComentarios(idPieza) {
   const idNumerico = Number(idPieza);
@@ -224,34 +379,23 @@ async function renderizarComentarios(idPieza) {
   let comentariosAprobados = [];
 
   try {
-    if (typeof obtenerComentariosSupabase === "function") {
-      const filas = await obtenerComentariosSupabase(idNumerico);
-      comentariosAprobados = filas.map(function (c) {
-        return {
-          contenido: c.contenido,
-          created_at: c.created_at,
-          nombre_autor: c.users ? c.users.nombre : "Visitante del Museo"
-        };
-      });
-    } else {
+    if (typeof obtenerComentariosSupabase !== "function") {
       throw new Error("supabase-config.js no disponible");
     }
+    const filas = await obtenerComentariosSupabase(idNumerico);
+    comentariosAprobados = filas.map(function (c) {
+      return {
+        contenido: c.contenido,
+        created_at: c.created_at,
+        nombre_autor: c.users ? c.users.nombre : "Visitante del Museo"
+      };
+    });
   } catch (error) {
-    console.warn("recorrido.js: comentarios desde respaldo local (datos.js)", error);
-    comentariosAprobados = DB_RAICES.comments
-      .filter(function (c) {
-        return c.article_id === idNumerico && c.estado === "aprobado";
-      })
-      .map(function (c) {
-        const autor = DB_RAICES.users.find(function (u) {
-          return u.id === c.user_id;
-        });
-        return {
-          contenido: c.contenido,
-          created_at: c.created_at,
-          nombre_autor: autor ? autor.nombre : "Visitante del Museo"
-        };
-      });
+    console.error("recorrido.js: error al cargar comentarios desde Supabase", error);
+    $contenedorComentarios.html(
+      '<p class="text-red-700 text-xs">No se pudieron cargar los comentarios en este momento.</p>'
+    );
+    return;
   }
 
   $contenedorComentarios.empty();
@@ -282,7 +426,7 @@ async function renderizarComentarios(idPieza) {
  * Gestiona el envío del formulario #formComentarioModal.
  * Solo permite comentar si existe "sesion_raices" en localStorage.
  * Inserta el nuevo comentario en la tabla `comments` de Supabase con try/catch
- * (y respaldo en DB_RAICES si no hubiera conexión) y recarga la lista.
+ * y recarga la lista al instante.
  */
 async function manejarEnvioComentario(event) {
   event.preventDefault();
@@ -312,33 +456,19 @@ async function manejarEnvioComentario(event) {
   }
 
   try {
-    if (typeof crearComentarioSupabase === "function") {
-      await crearComentarioSupabase({
-        article_id: piezaActualModalId,
-        user_id: sesion.id,
-        contenido: textoComentario,
-        estado: "aprobado"
-      });
-    } else {
+    if (typeof crearComentarioSupabase !== "function") {
       throw new Error("supabase-config.js no disponible");
     }
-  } catch (error) {
-    console.warn("recorrido.js: guardando comentario en memoria local por error de red", error);
-    let nuevoId = 1;
-    DB_RAICES.comments.forEach(function (c) {
-      if (c.id >= nuevoId) {
-        nuevoId = c.id + 1;
-      }
-    });
-    DB_RAICES.comments.push({
-      id: nuevoId,
+    await crearComentarioSupabase({
       article_id: piezaActualModalId,
       user_id: sesion.id,
-      parent_id: null,
       contenido: textoComentario,
-      estado: "aprobado",
-      created_at: obtenerFechaHoyISO()
+      estado: "aprobado"
     });
+  } catch (error) {
+    console.error("recorrido.js: error al publicar comentario en Supabase", error);
+    mostrarAlertaSistema("No se pudo publicar tu comentario. Inténtalo de nuevo.");
+    return;
   } finally {
     if (botonEnviar) {
       botonEnviar.disabled = false;
@@ -361,6 +491,12 @@ async function manejarEnvioComentario(event) {
  * sin duplicar el registro. Si es nueva, la guarda y actualiza la vista.
  */
 function agregarARecorrido(idPieza) {
+  // Bloqueo obligatorio: solo se puede guardar si hay sesión iniciada
+  if (!obtenerSesionActiva()) {
+    mostrarAlertaRequiereSesion();
+    return false;
+  }
+
   const idNumerico = Number(idPieza);
   const recorrido = obtenerRecorridoGuardado();
 
@@ -371,30 +507,50 @@ function agregarARecorrido(idPieza) {
 
   if (yaExiste) {
     mostrarAlertaSistema("Esta pieza ya está guardada en tu Recorrido Cultural.");
-    return;
+    return true;
   }
 
-  // Verificamos que la pieza exista en la colección visible
-  // (primero en la caché de Supabase de recorrido.html; si no, en js/datos.js)
+  // Verificamos que la pieza exista en la colección cargada desde Supabase
   const pieza = buscarPiezaPorId(idNumerico);
 
   if (!pieza) {
-    return;
+    return false;
   }
 
-  // Guardamos el nuevo ID en localStorage y refrescamos el panel y contadores
+  // Guardamos el nuevo ID en localStorage y refrescamos contadores y botones
   recorrido.push(idNumerico);
   guardarRecorridoEnStorage(recorrido);
-  renderizarRecorrido();
+  if (!piezasSupabaseCache.some(function (p) { return p.id === idNumerico; })) {
+    piezasSupabaseCache.push(pieza);
+  }
+  claveUltimaConsulta = recorrido.join(",");
+  sincronizarBotonesCatalogo();
+  if (piezaActualModalId === idNumerico) {
+    sincronizarBotonModal(idNumerico, false);
+  }
+  if (document.getElementById("filasRecorrido")) {
+    $("#contadorRecorrido").text(recorrido.length);
+    renderizarFilasRecorrido(piezasSupabaseCache);
+  } else {
+    renderizarRecorrido();
+  }
   mostrarAlertaSistema('«' + pieza.titulo + "» añadida a Mi Recorrido Cultural.");
+  return true;
 }
 
 /**
- * quitarDeRecorrido(idPieza)
- * Elimina una pieza específica de "mi_recorrido_bolivia" en localStorage
- * y vuelve a renderizar la lista lateral y los contadores.
+ * quitarDeRecorrido(idPieza, opciones)
+ * Elimina una pieza específica del recorrido del usuario activo en localStorage,
+ * sincroniza el contador, los botones del catálogo y el modal.
+ * Si opciones.omitirRenderAgenda es true, deja que la vista de recorrido
+ * termine su animación de salida antes de reorganizar las filas.
  */
-function quitarDeRecorrido(idPieza) {
+function quitarDeRecorrido(idPieza, opciones) {
+  if (!obtenerSesionActiva()) {
+    mostrarAlertaRequiereSesion();
+    return false;
+  }
+
   const idNumerico = Number(idPieza);
   const recorridoActual = obtenerRecorridoGuardado();
 
@@ -404,17 +560,79 @@ function quitarDeRecorrido(idPieza) {
   });
 
   guardarRecorridoEnStorage(recorridoActualizado);
-  renderizarRecorrido();
+
+  // Actualizamos también la caché local de recorrido para evitar recargar desde red
+  piezasSupabaseCache = piezasSupabaseCache.filter(function (p) {
+    return p.id !== idNumerico;
+  });
+  claveUltimaConsulta = recorridoActualizado.join(",");
+
+  // Sincronizamos contador, botones del catálogo y botón del modal
+  $("#contadorRecorrido").text(recorridoActualizado.length);
+  sincronizarBotonesCatalogo();
+  if (piezaActualModalId === idNumerico) {
+    sincronizarBotonModal(idNumerico, false);
+  }
+
   mostrarAlertaSistema("Pieza retirada de tu Recorrido Cultural.");
+
+  // Si estamos en recorrido/index.html y no se pidió omitir el render, actualizamos las filas
+  if (!(opciones && opciones.omitirRenderAgenda)) {
+    if (document.getElementById("filasRecorrido")) {
+      renderizarFilasRecorrido(piezasSupabaseCache);
+    } else {
+      renderizarRecorrido();
+    }
+  }
+  return true;
+}
+
+/**
+ * alternarRecorrido(idPieza)
+ * Función unificada para guardar o quitar una pieza desde cualquier vista
+ * (tarjetas del catálogo o modal). Requiere sesión activa.
+ * Devuelve true si quedó guardada, false si se quitó o no hay sesión.
+ */
+function alternarRecorrido(idPieza) {
+  if (!obtenerSesionActiva()) {
+    mostrarAlertaRequiereSesion();
+    return false;
+  }
+  if (estaEnRecorrido(idPieza)) {
+    quitarDeRecorrido(idPieza);
+    return false;
+  }
+  return agregarARecorrido(idPieza);
+}
+
+/**
+ * quitarConAnimacionAgenda(idPieza, elementoTarjeta)
+ * Aplica la animación de salida suave en .tarjeta-agenda antes de removerla
+ * del DOM y reorganizar las filas de máximo 5 tarjetas.
+ */
+function quitarConAnimacionAgenda(idPieza, elementoTarjeta) {
+  if (!elementoTarjeta || elementoTarjeta.classList.contains("tarjeta-agenda--saliendo")) {
+    return;
+  }
+
+  // Quitamos de localStorage y actualizamos contador/alerta sin repintar aún la agenda
+  quitarDeRecorrido(idPieza, { omitirRenderAgenda: true });
+
+  // Disparamos la animación de salida (fade + escala + colapso de flex)
+  $(elementoTarjeta).addClass("tarjeta-agenda--saliendo");
+
+  // Al terminar la transición, removemos y reorganizamos filas (máximo 5 por fila)
+  setTimeout(function () {
+    renderizarFilasRecorrido(piezasSupabaseCache);
+  }, 430);
 }
 
 /**
  * ---------------------------------------------------------------------
- * CONEXIÓN CON SUPABASE EN recorrido.html
+ * CONEXIÓN CON SUPABASE EN recorrido/index.html
  * Los ids guardados en localStorage ("mi_recorrido_bolivia") se cruzan con
  * la tabla articles de Supabase para traer imágenes y datos VIGENTES
- * (publicados y sin borrado lógico). Si Supabase no responde, se usa
- * js/datos.js como respaldo local para que la vista nunca quede vacía.
+ * (publicados y sin borrado lógico).
  * ---------------------------------------------------------------------
  */
 
@@ -427,7 +645,7 @@ let tokenRenderRecorrido = 0;
 
 /**
  * buscarPiezaPorId(idPieza)
- * Busca primero en la caché de Supabase y, si no está, en js/datos.js.
+ * Busca la pieza por ID en las cachés cargadas desde Supabase (recorrido o catálogo).
  */
 function buscarPiezaPorId(idPieza) {
   const id = Number(idPieza);
@@ -445,15 +663,15 @@ function buscarPiezaPorId(idPieza) {
       return enCatalogo;
     }
   }
-  return obtenerPiezasCompletas().find(function (p) {
-    return p.id === id;
-  });
+  if (piezaActualModalObj && piezaActualModalObj.id === id) {
+    return piezaActualModalObj;
+  }
+  return null;
 }
 
 /**
  * obtenerPiezasGuardadas(ids)
- * Devuelve (en el orden guardado) las piezas vigentes del recorrido.
- * Intenta Supabase; ante error de red usa datos.js.
+ * Devuelve (en el orden guardado) las piezas vigentes del recorrido desde Supabase.
  */
 async function obtenerPiezasGuardadas(ids) {
   const clave = ids.join(",");
@@ -472,37 +690,67 @@ async function obtenerPiezasGuardadas(ids) {
       claveUltimaConsulta = clave;
       return traidas;
     } catch (error) {
-      console.warn("recorrido.js: Supabase no respondió, se usa datos.js", error);
+      console.error("recorrido.js: error al consultar piezas guardadas en Supabase", error);
     }
   }
 
-  // Respaldo local con js/datos.js
-  const locales = obtenerPiezasCompletas();
-  return ids
-    .map(function (id) { return locales.find(function (p) { return p.id === Number(id); }); })
-    .filter(Boolean);
+  return [];
 }
 
 /**
  * renderizarRecorrido()
- * - index.html: solo actualiza el contador del navbar (#contadorRecorrido).
- * - recorrido.html (existe #filasRecorrido): consulta Supabase, muestra un
- *   esqueleto mientras carga y dibuja las filas tipo acordeón horizontal.
+ * Verifica primero si existe una sesión iniciada ("sesion_raices"):
+ * - Sin sesión: pone 0 en #contadorRecorrido, deja botones en "GUARDAR" y,
+ *   en recorrido/index.html, oculta filas/acciones/vacío y muestra #recorridoSinSesion.
+ * - Con sesión:
+ *   * index.html: actualiza #contadorRecorrido y botones del catálogo.
+ *   * recorrido/index.html: consulta Supabase y dibuja las filas del usuario activo.
  */
 async function renderizarRecorrido() {
-  const idsGuardados = obtenerRecorridoGuardado();
+  const sesion = obtenerSesionActiva();
+  const hayFilasRecorrido = Boolean(document.getElementById("filasRecorrido"));
 
-  // ----- index.html: contador con datos.js (comportamiento original) -----
-  if (!document.getElementById("filasRecorrido")) {
-    const visibles = obtenerPiezasCompletas();
-    const encontradas = idsGuardados.filter(function (id) {
-      return visibles.some(function (p) { return p.id === Number(id); });
-    });
-    $("#contadorRecorrido").text(encontradas.length);
+  // ----- CASO SIN SESIÓN INICIADA -----
+  if (!sesion) {
+    tokenRenderRecorrido++;
+    piezasSupabaseCache = [];
+    claveUltimaConsulta = "";
+    $("#contadorRecorrido").text(0);
+    sincronizarBotonesCatalogo();
+    if (piezaActualModalId !== null) {
+      sincronizarBotonModal(piezaActualModalId, false);
+    }
+
+    if (hayFilasRecorrido) {
+      $("#filasRecorrido").empty().addClass("hidden");
+      $("#accionesRecorrido").addClass("hidden");
+      $("#recorridoVacio").addClass("hidden");
+      $("#recorridoSinSesion").removeClass("hidden").hide().fadeIn(300);
+    }
     return;
   }
 
-  // ----- recorrido.html -----
+  // ----- CASO CON SESIÓN INICIADA -----
+  const idsGuardados = obtenerRecorridoGuardado();
+
+  // ----- index.html: actualizamos contador y botones del catálogo -----
+  if (!hayFilasRecorrido) {
+    if (Array.isArray(window.catalogoPiezasCache) && window.catalogoPiezasCache.length > 0) {
+      const encontradas = idsGuardados.filter(function (id) {
+        return window.catalogoPiezasCache.some(function (p) { return p.id === Number(id); });
+      });
+      $("#contadorRecorrido").text(encontradas.length);
+    } else {
+      $("#contadorRecorrido").text(idsGuardados.length);
+    }
+    sincronizarBotonesCatalogo();
+    return;
+  }
+
+  // ----- recorrido/index.html -----
+  $("#recorridoSinSesion").addClass("hidden");
+  $("#filasRecorrido").removeClass("hidden");
+
   const token = ++tokenRenderRecorrido;
   $("#contadorRecorrido").text(idsGuardados.length); // valor provisional
 
@@ -514,8 +762,8 @@ async function renderizarRecorrido() {
   mostrarEsqueletoRecorrido(idsGuardados.length);
   const piezas = await obtenerPiezasGuardadas(idsGuardados);
 
-  // Si mientras esperábamos se pidió otro render, ignoramos este resultado
-  if (token !== tokenRenderRecorrido) {
+  // Si mientras esperábamos se pidió otro render (o se cerró sesión), ignoramos este resultado
+  if (token !== tokenRenderRecorrido || !obtenerSesionActiva()) {
     return;
   }
 
@@ -524,7 +772,7 @@ async function renderizarRecorrido() {
 }
 
 /* =====================================================================
-   VISTA DEDICADA recorrido.html — filas tipo "agenda" del Louvre
+   VISTA DEDICADA recorrido/index.html — filas tipo "agenda" del Louvre
    ===================================================================== */
 
 // Máximo de tarjetas por fila (al superarlo se crea una nueva fila debajo)
@@ -600,6 +848,12 @@ function renderizarFilasRecorrido(piezas) {
           htmlImagen +
           // Degradado suave para legibilidad del texto
           '<div class="tarjeta-agenda__velo"></div>' +
+          // Botón marcador en la esquina superior derecha (visible solo al expandir la tarjeta)
+          '<button type="button" class="tarjeta-agenda__quitar" data-id="' + pieza.id + '" ' +
+                  'title="Quitar de Mi Recorrido Cultural" ' +
+                  'aria-label="Quitar ' + escaparHTML(pieza.titulo) + ' de Mi Recorrido Cultural">' +
+            '<i class="bi bi-bookmark-check-fill"></i>' +
+          "</button>" +
           '<div class="tarjeta-agenda__contenido">' +
             // 1) Categoría arriba a la izquierda
             '<span class="tarjeta-agenda__categoria">' + escaparHTML(pieza.categoria_nombre) + "</span>" +
@@ -636,11 +890,11 @@ document.addEventListener(
 
 /* =====================================================================
    INICIALIZACIÓN GENERAL AL CARGAR EL DOM (DOMContentLoaded)
-   Funciona en index.html (galería) y en recorrido.html (agenda).
+   Funciona en index.html (galería) y en recorrido/index.html (agenda).
    ===================================================================== */
 
 document.addEventListener("DOMContentLoaded", function () {
-  // El modal de ficha existe tanto en index.html como en recorrido.html
+  // El modal de ficha existe tanto en index.html como en recorrido/index.html
   const galeria = document.getElementById("galeriaHallazgos");
   const filasRecorrido = document.getElementById("filasRecorrido");
   const modalFicha = document.getElementById("modalFicha");
@@ -648,7 +902,7 @@ document.addEventListener("DOMContentLoaded", function () {
     return;
   }
 
-  // 1) Contador del navbar y, en recorrido.html, las filas guardadas
+  // 1) Contador del navbar y, en recorrido/index.html, las filas guardadas
   renderizarRecorrido();
 
   // 2) Solo en index.html: hover curatorial y clics de la galería
@@ -656,10 +910,10 @@ document.addEventListener("DOMContentLoaded", function () {
     inicializarHoverCuratorial();
 
     galeria.addEventListener("click", function (event) {
-      // A) Si el clic ocurrió dentro de .btn-agregar-recorrido, NO abrimos el modal
+      // A) Si el clic ocurrió dentro de .btn-agregar-recorrido, alternamos Guardar/Quitar sin abrir el modal
       const btnAgregar = event.target.closest(".btn-agregar-recorrido");
       if (btnAgregar) {
-        agregarARecorrido(btnAgregar.dataset.id);
+        alternarRecorrido(btnAgregar.dataset.id);
         return;
       }
 
@@ -685,15 +939,32 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // 3) Solo en recorrido.html: clic (o Enter/Espacio) en una tarjeta abre la ficha
+  // 3) Solo en recorrido/index.html: quitar con animación o abrir ficha al clic/teclado
   if (filasRecorrido) {
     filasRecorrido.addEventListener("click", function (event) {
+      // A) Clic en el ícono marcador de la esquina superior derecha: quitar sin abrir modal
+      const btnQuitarAgenda = event.target.closest(".tarjeta-agenda__quitar");
+      if (btnQuitarAgenda) {
+        event.stopPropagation();
+        event.preventDefault();
+        quitarConAnimacionAgenda(
+          btnQuitarAgenda.dataset.id,
+          btnQuitarAgenda.closest(".tarjeta-agenda")
+        );
+        return;
+      }
+
+      // B) Clic en el resto de la tarjeta: abrir ficha técnica
       const tarjeta = event.target.closest(".tarjeta-agenda");
       if (tarjeta) {
         abrirModalFicha(tarjeta.dataset.id);
       }
     });
     filasRecorrido.addEventListener("keydown", function (event) {
+      // Si el foco está en el botón de quitar, dejamos que su click nativo actúe
+      if (event.target.closest(".tarjeta-agenda__quitar")) {
+        return;
+      }
       if (event.key === "Enter" || event.key === " ") {
         const tarjeta = event.target.closest(".tarjeta-agenda");
         if (tarjeta) {
@@ -704,7 +975,19 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // 4) Eventos de cierre del modal de ficha técnica (botón X, clic fuera y tecla Escape)
+  // 4) Botón marcador dentro del modal de ficha técnica (#btnModalRecorrido)
+  const btnModalRecorrido = document.getElementById("btnModalRecorrido");
+  if (btnModalRecorrido) {
+    btnModalRecorrido.addEventListener("click", function () {
+      if (piezaActualModalId === null) {
+        return;
+      }
+      const quedoGuardado = alternarRecorrido(piezaActualModalId);
+      sincronizarBotonModal(piezaActualModalId, quedoGuardado);
+    });
+  }
+
+  // 5) Eventos de cierre del modal de ficha técnica (botón X, clic fuera y tecla Escape)
   const btnCerrarModal = document.getElementById("btnCerrarModal");
   if (btnCerrarModal) {
     btnCerrarModal.addEventListener("click", cerrarModalFicha);
@@ -726,7 +1009,7 @@ document.addEventListener("DOMContentLoaded", function () {
     formComentario.addEventListener("submit", manejarEnvioComentario);
   }
 
-  // 6) Botón para vaciar todo el recorrido guardado (solo existe en recorrido.html)
+  // 6) Botón para vaciar todo el recorrido guardado (solo existe en recorrido/index.html)
   const btnVaciarRecorrido = document.getElementById("btnVaciarRecorrido");
   if (btnVaciarRecorrido) {
     btnVaciarRecorrido.addEventListener("click", function () {
@@ -735,6 +1018,9 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
       guardarRecorridoEnStorage([]);
+      piezasSupabaseCache = [];
+      claveUltimaConsulta = "";
+      sincronizarBotonesCatalogo();
       renderizarRecorrido();
       mostrarAlertaSistema("Se ha vaciado tu Recorrido Cultural.");
     });
