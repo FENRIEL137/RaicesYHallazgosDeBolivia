@@ -1012,3 +1012,144 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-size: .62rem; letter-spacing: .14em; text-transform: uppercase;
   color: var(--dorado-hover); border: 1px solid var(--dorado); padding: .1rem .45rem;
 }
+
+
+/* =====================================================================
+   SPRINT 2 (NILS) — ACCESIBILIDAD, CONTRASTE Y UI RESPONSIVA
+   (js/ui-responsivo.js agrega las clases vista-movil / vista-tablet /
+    vista-escritorio al <body>)
+   ===================================================================== */
+
+/* ---------- 1) Foco accesible: contorno dorado visible en TODOS los controles ---------- */
+:focus { scroll-margin-top: 6rem; }
+:focus-visible {
+  outline: 2px solid var(--dorado);
+  outline-offset: 3px;
+}
+/* Sobre fondos claros, un doble anillo asegura el contraste del foco */
+.control-explora:focus-visible,
+.btn-dorado:focus-visible,
+.btn-contorno:focus-visible,
+.btn-modal-marcador:focus-visible,
+.btn-modal-cerrar:focus-visible,
+.btn-agregar-recorrido:focus-visible,
+.btn-ver-ficha:focus-visible {
+  outline: 2px solid var(--dorado);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(197, 160, 89, .28);
+}
+.input-login:focus-visible {
+  outline: none;                                   /* el campo de línea inferior usa su propio realce */
+  border-bottom: 2px solid var(--dorado);
+  box-shadow: 0 2px 0 0 rgba(197, 160, 89, .35);
+}
+.tarjeta-pieza:focus-within { border-color: var(--dorado); box-shadow: 0 10px 24px rgba(0, 0, 0, .10); }
+
+/* Texto solo para lectores de pantalla (respaldo si Tailwind no cargara) */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* Enlace de salto: aparece solo al enfocarlo con el teclado */
+.enlace-salto {
+  position: absolute; left: 1rem; top: -4rem; z-index: 100;
+  background: var(--negro-museo); color: var(--dorado);
+  padding: .7rem 1.1rem; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase;
+  border: 1px solid var(--dorado); transition: top var(--transicion);
+}
+.enlace-salto:focus { top: 1rem; }
+
+/* ---------- 2) Contraste tipográfico ----------
+   El dorado oscuro #9E7B36 sobre blanco no llega a 4.5:1 en texto pequeño:
+   se usa una variante más profunda solo para TEXTO (los bordes conservan el dorado). */
+:root { --dorado-texto: #7A5C1F; }
+.tarjeta-pieza .text-\[\#9E7B36\],
+#modalFicha .text-\[\#9E7B36\],
+#exploracion .text-\[\#9E7B36\] { color: var(--dorado-texto); }
+.chip { color: #4A463F; }
+.control-explora::placeholder, .input-login::placeholder { color: #6F695E; }
+.login-etiqueta, .login-volver { color: #4A463F; }
+.login-mensaje { color: #A31616; }
+
+/* ---------- 3) Transiciones suaves y respeto a "reducir movimiento" ---------- */
+.btn-dorado, .btn-contorno, .control-explora, .btn-ojo, .btn-vista,
+.btn-filtros-movil, .tarjeta-pieza, .login-volver { transition-duration: .3s; transition-timing-function: ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 4) Botón alternar vista (cuadrícula / lista) y botón de filtros móvil ---------- */
+.btn-vista { display: inline-flex; align-items: center; gap: .45rem; }
+.btn-vista.activo { background: var(--negro-museo); color: var(--dorado); border-color: var(--negro-museo); }
+
+.btn-filtros-movil { display: none; width: 100%; margin-bottom: .9rem; align-items: center; justify-content: center; gap: .6rem; }
+.btn-filtros-movil__flecha { transition: transform .3s ease; margin-left: auto; }
+.btn-filtros-movil[aria-expanded="true"] .btn-filtros-movil__flecha { transform: rotate(0deg); }
+.btn-filtros-movil[aria-expanded="false"] .btn-filtros-movil__flecha { transform: rotate(180deg); }
+body.vista-movil .btn-filtros-movil { display: inline-flex; }
+
+/* ---------- 5) Vista LISTA COMPACTA de la galería (#galeriaHallazgos.vista-lista) ---------- */
+#galeriaHallazgos { transition: opacity .25s ease; }
+#galeriaHallazgos.vista-lista { grid-template-columns: 1fr !important; gap: 1rem !important; }
+#galeriaHallazgos.vista-lista .tarjeta-pieza { flex-direction: row; }
+#galeriaHallazgos.vista-lista .tarjeta-pieza .marco-imagen {
+  flex: 0 0 220px; aspect-ratio: auto; min-height: 100%;
+}
+#galeriaHallazgos.vista-lista .tarjeta-pieza:hover { transform: none; }
+#galeriaHallazgos.vista-lista .tarjeta-pieza > div:last-child { padding: 1.1rem 1.4rem; }
+#galeriaHallazgos.vista-lista .tarjeta-pieza h3 { font-size: 1.35rem; margin-bottom: .4rem; }
+#galeriaHallazgos.vista-lista .tarjeta-pieza p.mb-4 { margin-bottom: .6rem; }
+#galeriaHallazgos.vista-lista .tarjeta-pieza .flex-wrap { margin-bottom: .8rem; }
+#galeriaHallazgos.vista-lista .tarjeta-pieza .border-t { padding-top: .8rem; justify-content: flex-start; }
+#galeriaHallazgos.vista-lista .tarjeta-pieza .btn-ver-ficha { flex: 0 0 auto; }
+
+/* ---------- 6) MÓVIL (< 640px) ---------- */
+@media (max-width: 639px) {
+  html { -webkit-text-size-adjust: 100%; }
+  body { overflow-x: hidden; }
+
+  /* Vista lista en móvil: imagen arriba, texto debajo (no cabe en horizontal) */
+  #galeriaHallazgos.vista-lista .tarjeta-pieza { flex-direction: column; }
+  #galeriaHallazgos.vista-lista .tarjeta-pieza .marco-imagen { flex: none; aspect-ratio: 16/9; min-height: 0; }
+
+  .btn-dorado, .btn-contorno { padding: .8rem 1.1rem; min-height: 44px; }   /* áreas táctiles cómodas */
+  .btn-vista__texto { display: none; }                                   /* solo ícono para ahorrar espacio */
+
+  /* Modal ficha casi a pantalla completa */
+  #modalFicha { padding: 0; align-items: stretch; }
+  #modalFicha .caja-modal { max-height: 100vh; height: 100%; border: 0; }
+
+  /* Login sin desbordes */
+  .login-panel { padding: 1.5rem 1.1rem 2.5rem; align-items: flex-start; }
+  .login-panel__interior { max-width: 100%; }
+  .login-encabezado { margin-top: 1.75rem; margin-bottom: 1.75rem; }
+  .login-encabezado__titulo { font-size: 2.1rem; }
+  .login-formulario { gap: 1.4rem; }
+  .input-login { font-size: 16px; }                  /* evita el zoom automático de iOS al enfocar */
+  .login-credenciales { margin-top: 1.75rem; }
+  .credencial-item__correo, .credencial-item__meta { word-break: break-all; }
+}
+
+/* ---------- 7) TABLET (640px – 1024px) ---------- */
+@media (min-width: 640px) and (max-width: 1024px) {
+  #galeriaHallazgos.vista-lista .tarjeta-pieza .marco-imagen { flex-basis: 180px; }
+  .login-panel { padding: 3rem 2rem; }
+  .login-panel__interior { max-width: 30rem; }
+  .login-encabezado__titulo { font-size: 2.5rem; }
+}
+
+/* ---------- 8) ESCRITORIO (> 1024px) ---------- */
+@media (min-width: 1025px) {
+  .tarjeta-pieza:focus-within { transform: translateY(-2px); }
+}
+
+/* ---------- 9) Login: estado visual del campo con la clave visible ---------- */
+.input-login.password-visible { letter-spacing: .02em; border-bottom: 2px solid var(--dorado); }
+.btn-ojo.activo { color: var(--dorado-hover); }
+.btn-ojo:focus-visible { outline-offset: -2px; }
+.login-panel, .login-panel__interior, .login-formulario { min-width: 0; }   /* evita desbordes en grids */

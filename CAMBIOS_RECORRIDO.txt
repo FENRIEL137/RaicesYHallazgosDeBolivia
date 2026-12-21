@@ -559,3 +559,70 @@ Rama: sprint2-gabriel -> main
 3) css/estilos.css y recorrido/recorrido.js (MODIFICADOS)
    - Estilos editoriales para hilos, moderación, notas de recorrido e insignias.
    - Corregido retorno limpio de `obtenerSesionActiva()` en `recorrido/recorrido.js`.
+
+
+=====================================================================
+SPRINT 2 — Accesibilidad, UI responsiva y alternancia de vista (Nils)
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-21
+Rama: sprint2-nils
+
+ARCHIVOS CREADOS
+- js/ui-responsivo.js (nuevo módulo, comentado en español; JS nativo para
+  eventos/matchMedia/resize/observadores y jQuery para clases y animaciones).
+
+ARCHIVOS MODIFICADOS
+- index.html, login/index.html, css/estilos.css
+- recorrido/index.html, eventos/index.html, articulo/index.html (solo enlazan
+  el nuevo script con su ruta relativa: ../js/ui-responsivo.js)
+
+1) js/ui-responsivo.js
+   - Clase responsiva en <body>: vista-movil (< 640px), vista-tablet
+     (640–1024px) y vista-escritorio, detectada con matchMedia (evento
+     "change") y respaldo con "resize" con retardo (debounce de 120 ms).
+   - index.html: botón #btnAlternarFiltros (solo móvil) que pliega/despliega
+     #panelFiltros con .slideToggle() y mantiene aria-expanded/aria-controls.
+   - index.html: botón #btnAlternarVista que alterna la galería entre
+     cuadrícula editorial y lista compacta (.vista-lista) con animación
+     fadeTo de jQuery; recuerda la preferencia en localStorage
+     (vista_galeria_raices) y sincroniza ícono, texto, aria-pressed y aria-label.
+   - Accesibilidad de tarjetas: un MutationObserver sobre #galeriaHallazgos
+     (catalogo.js repinta al filtrar) agrega role="listitem", aria-label con el
+     título y etiquetas accesibles a los botones "Ver ficha" y "Guardar/Quitar".
+   - Modal #modalFicha: sincroniza aria-hidden, mueve el foco al botón de cierre
+     al abrir, lo devuelve al elemento previo al cerrar y atrapa el tabulador.
+   - login: refuerzo de #btnTogglePassword. auth.js sigue alternando el tipo del
+     campo; este módulo (sin duplicar la acción) sincroniza ícono bi-eye /
+     bi-eye-slash, aria-pressed, aria-label, title, la clase .password-visible
+     del campo #loginPassword y el aviso #ayudaPassword para lectores de
+     pantalla. Oculta de nuevo la clave si la pestaña pasa a segundo plano.
+
+2) index.html
+   - Buscador y filtros con aria-label descriptivos, aria-controls hacia la
+     galería, región role="search", grupo role="group" de filtros,
+     #contadorHallazgos con role="status"/aria-live, galería con role="list".
+   - #modalFicha con aria-describedby, aria-hidden, toolbar de acciones, label
+     (sr-only) para el textarea de comentarios y listas accesibles de etiquetas.
+   - Nuevo botón #btnAlternarVista y botón #btnAlternarFiltros (solo móvil).
+
+3) login/index.html
+   - Enlace de salto "Saltar al formulario de acceso", role="main",
+     aria-labelledby en el formulario, aria-required y aria-describedby en los
+     campos, aria-controls en #btnTogglePassword y #mensajeLogin con
+     aria-live="assertive". Íconos decorativos con aria-hidden.
+
+4) css/estilos.css (bloque "SPRINT 2 (NILS)" al final)
+   - Foco accesible :focus-visible con contorno dorado #C5A059 y doble anillo.
+   - Contraste: variante #7A5C1F para texto pequeño dorado sobre fondos claros,
+     chips y placeholders más oscuros, mensaje de error más intenso.
+   - Transiciones suaves y respeto a prefers-reduced-motion.
+   - Vista lista compacta, botón de vista y botón de filtros móvil.
+   - Media queries: móvil (< 640px), tablet (640–1024px) y escritorio
+     (> 1024px); login sin desbordes en pantallas pequeñas (padding, 16px en
+     inputs para evitar zoom iOS, corte de correos largos) y modal a pantalla
+     completa en móvil.
+
+NOTAS
+   - No se modificaron catalogo.js, auth.js ni los módulos de los otros
+     integrantes: todo el comportamiento se añade desde ui-responsivo.js.
+   - Verificación: node --check js/ui-responsivo.js sin errores.
