@@ -532,3 +532,30 @@ conectada a Supabase con respaldo limpio en `localStorage`.
    - Con sesión activa (`sesion_raices`), consulta `user_preferences`, sincroniza
      preselecciones pendientes del login, aplica el idioma al documento y permite
      guardar cambios desde `index.html` y `login/index.html`.
+
+
+---------------------------------------------------------------------
+SPRINT 2 — Persistencia de comentarios, hilos, moderación por rol y notas de recorrido
+Módulo de Gabriel — js/sesion-recorrido-s2.js
+Fecha: 2026-12-21
+Rama: sprint2-gabriel -> main
+
+1) js/sesion-recorrido-s2.js (NUEVO)
+   - Respaldo de comentarios en `localStorage` (`comentarios_locales_raices`)
+     combinado con Supabase para no perder comentarios ni respuestas al recargar.
+   - Hilos de respuestas (`parent_id`): botón "Responder" con formulario
+     desplegable (.slideToggle()) y respuestas indentadas tanto en `#modalFicha`
+     como en `articulo/index.html`.
+   - Moderación por rol: usuarios con `rol === "administrador"` ven insignias
+     de estado (`aprobado`, `pendiente`, `rechazado`) y botones "Aprobar" /
+     "Rechazar"; usuarios normales solo comentan y responden.
+   - Notas personales y cantidad/prioridad en «Mi Recorrido Cultural» guardadas
+     en `localStorage` (`mi_recorrido_notas_<user_id>`) dentro de `#modalFicha`
+     cuando la pieza está guardada, manteniendo limpio el acordeón.
+   - Indicador visual de rol: `ADMINISTRADOR` en dorado y `USUARIO` en marfil
+     en `#zonaSesionUsuario` y en el banner de sesión activa de `login/index.html`.
+2) index.html, recorrido/index.html, articulo/index.html y login/index.html (MODIFICADOS)
+   - Enlazado `js/sesion-recorrido-s2.js` respetando rutas relativas.
+3) css/estilos.css y recorrido/recorrido.js (MODIFICADOS)
+   - Estilos editoriales para hilos, moderación, notas de recorrido e insignias.
+   - Corregido retorno limpio de `obtenerSesionActiva()` en `recorrido/recorrido.js`.

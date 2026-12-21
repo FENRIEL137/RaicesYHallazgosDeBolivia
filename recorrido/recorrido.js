@@ -215,17 +215,11 @@ function obtenerSesionActiva() {
   try {
     const sesionCruda = localStorage.getItem(CLAVE_SESION);
     if (!sesionCruda) {
-      if (piezaActualModalObj && piezaActualModalObj.id === id) {
-    return piezaActualModalObj;
-  }
-  return null;
+      return null;
     }
     return JSON.parse(sesionCruda);
   } catch (error) {
-    if (piezaActualModalObj && piezaActualModalObj.id === id) {
-    return piezaActualModalObj;
-  }
-  return null;
+    return null;
   }
 }
 
