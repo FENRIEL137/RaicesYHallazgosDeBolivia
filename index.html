@@ -91,6 +91,29 @@
     </section>
   </main>
 
+  <!-- ================= BARRA DISCRETA DE PREFERENCIAS (visible con sesión activa) ================= -->
+  <section id="barraPreferenciasUsuario" class="barra-preferencias hidden" aria-label="Preferencias de usuario">
+    <div class="barra-preferencias__interior">
+      <p class="barra-preferencias__titulo">
+        <i class="bi bi-sliders"></i> Preferencias de tu cuenta
+      </p>
+      <div class="barra-preferencias__controles">
+        <label for="indexPrefIdioma" class="barra-preferencias__etiqueta">Idioma</label>
+        <select id="indexPrefIdioma" class="barra-preferencias__select" aria-label="Idioma preferido">
+          <option value="es">Español (ES)</option>
+          <option value="en">English (EN)</option>
+        </select>
+        <label class="barra-preferencias__check">
+          <input id="indexPrefNewsletter" type="checkbox">
+          <span>Boletín cultural</span>
+        </label>
+        <button id="btnGuardarPrefIndex" type="button" class="btn-contorno !py-1.5 !px-3 text-xs">
+          Guardar
+        </button>
+      </div>
+    </div>
+  </section>
+
   <!-- ================= FOOTER COMPARTIDO (lo inyecta shared/layout.js) ================= -->
   <div id="footer-container"></div>
 
@@ -146,11 +169,27 @@
     </div>
   </div>
 
+  <!-- ================= MODAL EDITORIAL DE PÁGINA INFORMATIVA (tabla pages) ================= -->
+  <div id="modalPaginaInformativa" class="modal-pagina" role="dialog" aria-modal="true" aria-labelledby="modalPaginaTitulo">
+    <div class="caja-modal-pagina">
+      <button id="btnCerrarModalPagina" type="button" aria-label="Cerrar ventana informativa" class="modal-pagina__cerrar">
+        <i class="bi bi-x-lg"></i>
+      </button>
+      <p class="modal-pagina__kicker">Información Institucional</p>
+      <h2 id="modalPaginaTitulo" class="modal-pagina__titulo">Cargando...</h2>
+      <div class="linea-dorada my-5"></div>
+      <div id="modalPaginaContenido" class="modal-pagina__contenido"></div>
+      <p class="modal-pagina__pie">Raíces y Hallazgos de Bolivia &middot; Museo Virtual UPDS</p>
+    </div>
+  </div>
+
   <!-- Scripts en el orden obligatorio: Supabase -> módulos -> layout -->
   <script src="js/supabase-config.js"></script>
   <script src="login/auth.js"></script>
   <script src="js/catalogo.js"></script>
   <script src="recorrido/recorrido.js"></script>
+  <script src="js/paginas-preferencias.js"></script>
+  <script src="js/sesion-recorrido-s2.js"></script>
   <!-- layout.js va al final: inyecta navbar/footer y reactiva sesión y contador -->
   <script src="shared/layout.js"></script>
 </body>

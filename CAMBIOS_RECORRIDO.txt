@@ -463,3 +463,99 @@ Fecha: 2026-12-17
        cuando existe `sesion_raices`, usando `mi_recorrido_bolivia_<user_id>`.
    - `CONTEXT.md`: actualizado reflejando el control de sesión y almacenamiento
      por usuario.
+=====================================================================
+FIN DE REGISTROS DEL SPRINT 1
+Todo lo anterior a esta línea corresponde al Sprint 1 (completado y
+fusionado en main): estructura modular, migración a Supabase,
+eliminación de js/datos.js, catálogo, recorrido por usuario, artículo
+completo, eventos y login base.
+=====================================================================
+
+=====================================================================
+INICIO DE REGISTROS DEL SPRINT 2
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha inicio: 2026-12-21
+Alcance (4 scripts independientes):
+  1. js/paginas-preferencias.js  (Santiago)  -> páginas y preferencias
+  2. js/sesion-recorrido-s2.js   (Gabriel)   -> comentarios, notas y roles
+  3. js/ui-responsivo.js         (Nils)      -> accesibilidad y responsividad
+  4. js/filtros-validacion.js    (Jorge)     -> ordenamiento y validaciones
+=====================================================================
+
+
+=====================================================================
+SPRINT 2 — Páginas informativas (pages) y Preferencias de usuario (user_preferences)
+Módulo de Santiago — js/paginas-preferencias.js
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-21
+Rama: sprint2-gabriel
+
+OBJETIVO
+Implementar la lectura dinámica de páginas institucionales (`pages`) en un
+modal editorial estilo Louvre desde el footer compartido, y la gestión de
+preferencias de usuario (`user_preferences`: idioma y boletín cultural)
+conectada a Supabase con respaldo limpio en `localStorage`.
+
+1) Base de Datos en Supabase (Management API)
+   - Se aseguraron publicadas (`publicado = true`) las páginas:
+     `acerca-del-museo`, `contacto` y `privacidad` con contenido editorial.
+   - Se habilitaron políticas RLS de INSERT y UPDATE en `user_preferences`
+     para permitir guardado directo con la clave pública `anon`.
+
+2) js/supabase-config.js (MODIFICADO)
+   - Nuevos helpers con `fetch()` nativo:
+     * `obtenerPaginasSupabase()`: consulta `pages` (`publicado=eq.true`).
+     * `obtenerPreferenciasUsuarioSupabase(userId)`: consulta `user_preferences`
+       por `user_id` con respaldo en `localStorage`.
+     * `guardarPreferenciasUsuarioSupabase(userId, { idioma, recibir_newsletter })`:
+       ejecuta PATCH o POST en `user_preferences` y, si RLS o la red bloquean
+       la escritura, guarda respaldo en `localStorage` (`preferencias_raices_<user_id>`)
+       informando en consola sin romper la interfaz.
+
+3) shared/footer.html, index.html, login/index.html y css/estilos.css (MODIFICADOS)
+   - `shared/footer.html`: enlaces institucionales "Acerca de" (`acerca-del-museo`),
+     "Contacto" (`contacto`) y "Privacidad" (`privacidad`) con `data-pagina-slug`.
+   - `index.html`: modal editorial `#modalPaginaInformativa` y barra discreta
+     `#barraPreferenciasUsuario` (visible con sesión activa).
+   - `login/index.html`: bloque discreto `#bloquePreferenciasLogin` con selector
+     de idioma (`es`/`en`), checkbox de boletín y botón guardar (permite
+     preselección antes de iniciar sesión o guardado directo con sesión activa).
+   - `css/estilos.css`: estilos editoriales Louvre para `#modalPaginaInformativa`,
+     enlaces institucionales del footer y bloques de preferencias.
+
+4) js/paginas-preferencias.js (NUEVO) — enlazado en las 5 vistas
+   - Enlazado en `index.html`, `login/index.html`, `recorrido/index.html`,
+     `eventos/index.html` y `articulo/index.html`.
+   - Delegación de clics sobre `[data-pagina-slug]`: carga la página desde
+     Supabase (con caché en memoria) y muestra `#modalPaginaInformativa` con
+     jQuery `.fadeIn(250)` (cierre por botón X, fondo o tecla Escape).
+   - Con sesión activa (`sesion_raices`), consulta `user_preferences`, sincroniza
+     preselecciones pendientes del login, aplica el idioma al documento y permite
+     guardar cambios desde `index.html` y `login/index.html`.
+
+
+---------------------------------------------------------------------
+SPRINT 2 — Persistencia de comentarios, hilos, moderación por rol y notas de recorrido
+Módulo de Gabriel — js/sesion-recorrido-s2.js
+Fecha: 2026-12-21
+Rama: sprint2-gabriel -> main
+
+1) js/sesion-recorrido-s2.js (NUEVO)
+   - Respaldo de comentarios en `localStorage` (`comentarios_locales_raices`)
+     combinado con Supabase para no perder comentarios ni respuestas al recargar.
+   - Hilos de respuestas (`parent_id`): botón "Responder" con formulario
+     desplegable (.slideToggle()) y respuestas indentadas tanto en `#modalFicha`
+     como en `articulo/index.html`.
+   - Moderación por rol: usuarios con `rol === "administrador"` ven insignias
+     de estado (`aprobado`, `pendiente`, `rechazado`) y botones "Aprobar" /
+     "Rechazar"; usuarios normales solo comentan y responden.
+   - Notas personales y cantidad/prioridad en «Mi Recorrido Cultural» guardadas
+     en `localStorage` (`mi_recorrido_notas_<user_id>`) dentro de `#modalFicha`
+     cuando la pieza está guardada, manteniendo limpio el acordeón.
+   - Indicador visual de rol: `ADMINISTRADOR` en dorado y `USUARIO` en marfil
+     en `#zonaSesionUsuario` y en el banner de sesión activa de `login/index.html`.
+2) index.html, recorrido/index.html, articulo/index.html y login/index.html (MODIFICADOS)
+   - Enlazado `js/sesion-recorrido-s2.js` respetando rutas relativas.
+3) css/estilos.css y recorrido/recorrido.js (MODIFICADOS)
+   - Estilos editoriales para hilos, moderación, notas de recorrido e insignias.
+   - Corregido retorno limpio de `obtenerSesionActiva()` en `recorrido/recorrido.js`.

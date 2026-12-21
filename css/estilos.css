@@ -824,3 +824,191 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     transition-delay: 0s;
   }
 }
+
+
+/* =====================================================================
+   SPRINT 2 — MODAL DE PÁGINAS INFORMATIVAS Y PREFERENCIAS DE USUARIO
+   ===================================================================== */
+
+/* ---------- Enlaces institucionales en el footer ---------- */
+.footer-louvre__paginas {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: .75rem 1.25rem; margin-bottom: 1rem;
+  font-size: .75rem; letter-spacing: .16em; text-transform: uppercase;
+}
+.footer-louvre__separador { color: rgba(197, 160, 89, .55); }
+
+/* ---------- Modal editorial #modalPaginaInformativa ---------- */
+.modal-pagina {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(15, 15, 15, .78);
+  display: none; align-items: center; justify-content: center; padding: 1.25rem;
+}
+.modal-pagina.abierto { display: flex; }
+.caja-modal-pagina {
+  position: relative; width: 100%; max-width: 42rem; max-height: 88vh; overflow-y: auto;
+  background: var(--blanco); color: var(--tinta);
+  border: 1px solid var(--borde); border-top: 3px solid var(--dorado);
+  padding: 2.75rem 2.25rem 2.25rem;
+}
+.modal-pagina__cerrar {
+  position: absolute; top: 1.25rem; right: 1.25rem;
+  font-size: 1.2rem; color: var(--tinta-2); background: transparent; border: 0;
+  transition: color var(--transicion);
+}
+.modal-pagina__cerrar:hover { color: var(--dorado-hover); }
+.modal-pagina__kicker {
+  font-size: .68rem; letter-spacing: .32em; text-transform: uppercase; color: var(--dorado-hover);
+  margin-bottom: .7rem;
+}
+.modal-pagina__titulo {
+  font-family: 'Playfair Display', serif; font-size: clamp(1.75rem, 3.5vw, 2.35rem);
+  line-height: 1.15; color: var(--tinta);
+}
+.modal-pagina__contenido {
+  font-family: 'Cormorant Garamond', serif; font-size: 1.25rem; line-height: 1.85;
+  color: var(--tinta);
+}
+.modal-pagina__contenido p + p { margin-top: 1.1rem; }
+.modal-pagina__pie {
+  margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--borde);
+  font-size: .7rem; letter-spacing: .2em; text-transform: uppercase; color: var(--tinta-2);
+}
+
+/* ---------- Bloque de preferencias en login/index.html ---------- */
+.login-preferencias {
+  margin-top: 2rem; border: 1px solid var(--borde); background: var(--blanco);
+  padding: 1.1rem 1.2rem;
+}
+.login-preferencias__cabecera {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  padding-bottom: .75rem; margin-bottom: .9rem; border-bottom: 1px solid var(--borde);
+}
+.login-preferencias__titulo {
+  font-size: .7rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--tinta); display: inline-flex; align-items: center; gap: .45rem;
+}
+.login-preferencias__titulo i { color: var(--dorado); }
+.login-preferencias__insignia {
+  font-size: .62rem; letter-spacing: .15em; text-transform: uppercase;
+  background: var(--marfil); color: var(--dorado-hover); border: 1px solid var(--dorado);
+  padding: .15rem .5rem;
+}
+.login-preferencias__cuerpo { display: grid; gap: .9rem; }
+.login-preferencias__check {
+  display: flex; align-items: center; gap: .6rem; font-size: .82rem; color: var(--tinta-2); cursor: pointer;
+}
+.login-preferencias__check input { accent-color: var(--dorado); width: 1rem; height: 1rem; }
+.login-preferencias__mensaje { font-size: .75rem; color: var(--dorado-hover); min-height: 1rem; }
+
+/* ---------- Barra discreta de preferencias en index.html ---------- */
+.barra-preferencias {
+  background: #171512; color: #EDE8DF;
+  border-top: 1px solid rgba(197, 160, 89, .35);
+}
+.barra-preferencias__interior {
+  max-width: 80rem; margin: 0 auto; padding: .85rem 1rem;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem;
+}
+.barra-preferencias__titulo {
+  font-size: .72rem; letter-spacing: .22em; text-transform: uppercase; color: var(--dorado);
+  display: inline-flex; align-items: center; gap: .5rem;
+}
+.barra-preferencias__controles {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.1rem; font-size: .8rem;
+}
+.barra-preferencias__etiqueta {
+  font-size: .68rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .7);
+}
+.barra-preferencias__select {
+  background: #0F0F0F; color: #fff; border: 1px solid rgba(197, 160, 89, .5);
+  padding: .3rem .65rem; font-size: .78rem;
+}
+.barra-preferencias__select:focus { outline: none; border-color: var(--dorado); }
+.barra-preferencias__check {
+  display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; color: rgba(255, 255, 255, .85);
+}
+.barra-preferencias__check input { accent-color: var(--dorado); width: .95rem; height: .95rem; }
+
+
+/* =====================================================================
+   SPRINT 2 (GABRIEL) — HILOS DE COMENTARIOS, MODERACIÓN, NOTAS E INSIGNIAS
+   ===================================================================== */
+
+/* ---------- Insignias de rol (ADMINISTRADOR dorado / USUARIO marfil) ---------- */
+.badge-rol-admin {
+  display: inline-block; background: var(--dorado); color: var(--negro-museo);
+  font-size: .62rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+  padding: .18rem .55rem;
+}
+.badge-rol-usuario {
+  display: inline-block; background: var(--marfil); color: var(--tinta);
+  border: 1px solid var(--borde);
+  font-size: .62rem; font-weight: 600; letter-spacing: .15em; text-transform: uppercase;
+  padding: .18rem .55rem;
+}
+.s2-banner-sesion-login {
+  margin-bottom: 1.5rem; padding: .85rem 1rem;
+  background: var(--blanco); border: 1px solid var(--borde); border-left: 3px solid var(--dorado);
+}
+
+/* ---------- Comentarios con hilos y moderación ---------- */
+.s2-comentario-claro {
+  border: 1px solid var(--borde); background: var(--marfil); padding: .85rem 1rem;
+}
+.s2-comentario-pie {
+  margin-top: .55rem; display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: .5rem;
+}
+.s2-btn-responder {
+  background: transparent; border: 0; padding: 0; cursor: pointer;
+  font-size: .72rem; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--dorado-hover); transition: color var(--transicion);
+}
+.s2-btn-responder:hover { color: var(--dorado); }
+.s2-form-respuesta { width: 100%; margin-top: .6rem; padding-top: .6rem; border-top: 1px solid rgba(197, 160, 89, .25); }
+
+/* Hilo indentado de respuestas */
+.s2-hilo-respuestas {
+  margin-top: .75rem; margin-left: 1rem; padding-left: .9rem;
+  border-left: 2px solid var(--dorado); display: grid; gap: .6rem;
+}
+.s2-respuesta-item {
+  background: rgba(197, 160, 89, .08); padding: .6rem .75rem;
+}
+
+/* Insignias de estado y botones de moderación (admin) */
+.s2-estado {
+  font-size: .6rem; letter-spacing: .14em; text-transform: uppercase;
+  padding: .1rem .45rem; font-weight: 600;
+}
+.s2-estado--aprobado  { background: #E6F4EA; color: #1E5631; border: 1px solid #B7DFC2; }
+.s2-estado--pendiente { background: #FEF6E4; color: #8A6116; border: 1px solid #EBD197; }
+.s2-estado--rechazado { background: #FDECEC; color: #9B1C1C; border: 1px solid #F5C2C2; }
+
+.s2-acciones-mod { display: inline-flex; gap: .4rem; }
+.s2-btn-mod {
+  font-size: .66rem; letter-spacing: .1em; text-transform: uppercase;
+  padding: .2rem .55rem; border: 1px solid currentColor; background: transparent; cursor: pointer;
+  transition: opacity var(--transicion);
+}
+.s2-btn-mod:hover { opacity: .75; }
+.s2-btn-mod--aprobar  { color: #2E7D32; }
+.s2-btn-mod--rechazar { color: #B91C1C; }
+.s2-comentario-oscuro .s2-btn-mod--aprobar  { color: #86EFAC; }
+.s2-comentario-oscuro .s2-btn-mod--rechazar { color: #FCA5A5; }
+
+/* ---------- Bloque de nota personal en #modalFicha ---------- */
+.s2-nota-recorrido {
+  margin-bottom: 1.5rem; padding: 1rem;
+  background: var(--marfil); border: 1px solid var(--borde); border-left: 3px solid var(--dorado);
+}
+.s2-nota-recorrido__titulo {
+  font-size: .72rem; font-weight: 600; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--tinta); display: inline-flex; align-items: center; gap: .4rem;
+}
+.s2-nota-recorrido__titulo i { color: var(--dorado); }
+.s2-nota-recorrido__estado {
+  font-size: .62rem; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--dorado-hover); border: 1px solid var(--dorado); padding: .1rem .45rem;
+}
