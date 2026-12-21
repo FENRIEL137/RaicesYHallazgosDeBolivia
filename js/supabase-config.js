@@ -265,3 +265,123 @@ async function obtenerEventosSupabase() {
     "select=*&publicado=eq.true&order=fecha_inicio.asc"
   );
 }
+
+
+/* =====================================================================
+   HELPERS SPRINT 2 — Páginas informativas (pages) y Preferencias de
+   usuario (user_preferences) con respaldo limpio en localStorage
+   ===================================================================== */
+
+/**
+ * obtenerPaginasSupabase()
+ * Consulta todas las páginas informativas publicadas en la tabla `pages`
+ * (ej. "acerca-del-museo", "contacto", "privacidad").
+ */
+async function obtenerPaginasSupabase() {
+  return await supabaseConsultar(
+    "pages",
+    "select=id,slug,titulo,contenido,publicado&publicado=eq.true&order=id.asc"
+  );
+}
+
+/**
+ * obtenerPreferenciasUsuarioSupabase(userId)
+ * Consulta las preferencias del usuario en `user_preferences` por `user_id`.
+ * Si Supabase no devuelve registro o falla la red, revisa el respaldo local
+ * en localStorage (`preferencias_raices_<user_id>`).
+ */
+async function obtenerPreferenciasUsuarioSupabase(userId) {
+  const idNumerico = Number(userId);
+  const claveLocal = "preferencias_raices_" + idNumerico;
+
+  try {
+    const filas = await supabaseConsultar(
+      "user_preferences",
+      "select=user_id,idioma,recibir_newsletter&user_id=eq." + encodeURIComponent(idNumerico) + "&limit=1"
+    );
+
+    if (filas.length > 0) {
+      return filas[0];
+    }
+  } catch (error) {
+    console.warn(
+      "supabase-config.js: no se pudo leer user_preferences desde Supabase, revisando localStorage.",
+      error
+    );
+  }
+
+  // Respaldo en localStorage si existe
+  try {
+    const localCrudo = localStorage.getItem(claveLocal);
+    if (localCrudo) {
+      return JSON.parse(localCrudo);
+    }
+  } catch (errorLocal) {
+    console.warn("supabase-config.js: error al leer respaldo local de preferencias.", errorLocal);
+  }
+
+  return null;
+}
+
+/**
+ * guardarPreferenciasUsuarioSupabase(userId, { idioma, recibir_newsletter })
+ * Intenta actualizar (PATCH) las preferencias del usuario en `user_preferences`.
+ * Si aún no existe fila para ese `user_id`, la crea mediante POST.
+ * Si RLS o la red bloquean la escritura, guarda un respaldo limpio en
+ * localStorage (`preferencias_raices_<user_id>`) e informa en consola sin
+ * romper la interfaz.
+ */
+async function guardarPreferenciasUsuarioSupabase(userId, preferencias) {
+  const idNumerico = Number(userId);
+  const claveLocal = "preferencias_raices_" + idNumerico;
+  const payload = {
+    idioma: preferencias && preferencias.idioma === "en" ? "en" : "es",
+    recibir_newsletter: Boolean(preferencias && preferencias.recibir_newsletter)
+  };
+  const registroCompleto = {
+    user_id: idNumerico,
+    idioma: payload.idioma,
+    recibir_newsletter: payload.recibir_newsletter
+  };
+
+  try {
+    // 1) Intentamos actualizar (PATCH) el registro existente por user_id
+    const urlPatch =
+      SUPABASE_URL +
+      "/rest/v1/user_preferences?user_id=eq." +
+      encodeURIComponent(idNumerico);
+
+    const respPatch = await fetch(urlPatch, {
+      method: "PATCH",
+      headers: construirHeadersSupabase(true),
+      body: JSON.stringify(payload)
+    });
+
+    if (!respPatch.ok) {
+      throw new Error("PATCH user_preferences rechazado (HTTP " + respPatch.status + ")");
+    }
+
+    const actualizadas = await respPatch.json();
+    if (Array.isArray(actualizadas) && actualizadas.length > 0) {
+      // Sincronizamos copia local por consistencia
+      localStorage.setItem(claveLocal, JSON.stringify(actualizadas[0]));
+      return { origen: "supabase", datos: actualizadas[0] };
+    }
+
+    // 2) Si PATCH devolvió [] (no existía fila previa), insertamos con POST
+    const creadas = await supabaseInsertar("user_preferences", registroCompleto);
+    const filaCreada = Array.isArray(creadas) && creadas.length > 0 ? creadas[0] : registroCompleto;
+    localStorage.setItem(claveLocal, JSON.stringify(filaCreada));
+    return { origen: "supabase", datos: filaCreada };
+  } catch (error) {
+    // Fallback limpio en localStorage cuando RLS o la red impiden escribir en Supabase
+    console.warn(
+      "supabase-config.js: escritura en user_preferences bloqueada o sin conexión; guardando respaldo en localStorage (" +
+        claveLocal +
+        ").",
+      error
+    );
+    localStorage.setItem(claveLocal, JSON.stringify(registroCompleto));
+    return { origen: "localStorage", datos: registroCompleto };
+  }
+}

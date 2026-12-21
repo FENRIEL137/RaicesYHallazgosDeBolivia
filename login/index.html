@@ -82,6 +82,36 @@
           <button type="submit" class="btn-dorado w-full login-boton">Ingresar</button>
         </form>
 
+        <!-- Preferencias de usuario (idioma y boletín): sincroniza con Supabase o preselecciona antes de ingresar -->
+        <section id="bloquePreferenciasLogin" class="login-preferencias" aria-label="Preferencias de usuario">
+          <div class="login-preferencias__cabecera">
+            <h2 class="login-preferencias__titulo"><i class="bi bi-sliders"></i> Preferencias de usuario</h2>
+            <span id="estadoPreferenciasLogin" class="login-preferencias__insignia">Preselección</span>
+          </div>
+
+          <div class="login-preferencias__cuerpo">
+            <div class="login-preferencias__campo">
+              <label for="prefIdioma" class="login-etiqueta">Idioma de lectura</label>
+              <select id="prefIdioma" class="input-login bg-transparent cursor-pointer">
+                <option value="es">Español (ES)</option>
+                <option value="en">English (EN)</option>
+              </select>
+            </div>
+
+            <label class="login-preferencias__check">
+              <input id="prefNewsletter" type="checkbox">
+              <span>Suscribirme al boletín cultural y novedades de salas</span>
+            </label>
+
+            <div class="flex items-center justify-between gap-3 pt-1">
+              <p id="mensajePreferencias" class="login-preferencias__mensaje" role="status"></p>
+              <button id="btnGuardarPreferencias" type="button" class="btn-contorno !text-[#9E7B36] !border-[#9E7B36] hover:!text-[#0F0F0F] !py-1.5 !px-3 text-xs">
+                Guardar preferencias
+              </button>
+            </div>
+          </div>
+        </section>
+
         <!-- Credenciales de prueba: discretas y plegables (las genera auth.js desde la tabla users) -->
         <details class="login-credenciales">
           <summary><i class="bi bi-key"></i> Credenciales de prueba</summary>
@@ -95,8 +125,9 @@
     </section>
   </div>
 
-  <!-- Scripts: Supabase (usuarios) -> auth.js (lógica de login) -->
+  <!-- Scripts: Supabase (usuarios/preferencias) -> auth.js -> paginas-preferencias.js -->
   <script src="../js/supabase-config.js"></script>
   <script src="auth.js"></script>
+  <script src="../js/paginas-preferencias.js"></script>
 </body>
 </html>
