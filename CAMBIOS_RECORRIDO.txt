@@ -738,3 +738,41 @@ ARCHIVOS MODIFICADOS
    - Para `usuario` y visitantes: solo muestra comentarios aprobados y permite
      comentar/responder cuando hay sesión iniciada.
    - Verificación: `node --check` sin errores en los 3 archivos.
+
+
+---------------------------------------------------------------------
+SPRINT 3 (NILS) — Accesibilidad del modal, rutas data-base-path y limpieza de CSS
+Fecha: 2026-12-22
+Rama: sprint3-nils
+
+1) Accesibilidad fina de #modalFicha (recorrido/recorrido.js, index.html, recorrido/index.html)
+   - abrirModalFicha(): guarda `elementoFocoPrevio = document.activeElement`, fija
+     role="dialog" / aria-modal="true" / aria-hidden="false" y mueve el foco a
+     #btnCerrarModal (o al título #modalTitulo, con tabindex="-1", como alternativa).
+   - cerrarModalFicha() (botón, clic fuera o Escape): restaura el foco a
+     `elementoFocoPrevio` y después marca aria-hidden="true". Si ese elemento ya no
+     existe (galería redibujada) busca el control de la misma pieza por data-id.
+   - manejarTabEnModal(): Tab / Shift+Tab dan la vuelta dentro del modal.
+   - recorrido/index.html: el modal ahora incluye aria-hidden="true",
+     aria-describedby="modalContenido" y el título con tabindex="-1" (igual que index.html).
+   - js/ui-responsivo.js: se eliminó el MutationObserver duplicado de foco/aria-hidden
+     (dos scripts guardaban y restauraban el foco a la vez); recorrido.js es el único dueño.
+2) Revisión de shared/layout.js y data-base-path
+   - Verificado por script (rutas resueltas contra el disco) en index.html, recorrido/,
+     articulo/, eventos/ y login/: 0 enlaces rotos entre scripts, estilos, data-href del
+     navbar/footer y enlaces construidos con el prefijo.
+   - index.html declara ahora <body data-base-path=""> para ser coherente con las
+     subcarpetas (data-base-path="../"); layout.js y auth.js ya aceptaban el valor vacío.
+3) css/estilos.css (limpieza)
+   - Eliminado el drawer heredado (#panelRecorrido, #fondoPanel); #listaRecorrido no tenía reglas.
+   - Eliminada la regla de foco antigua (superada por :focus-visible global) y fusionados
+     duplicados: :root (--dorado-texto), .tarjeta-pieza, .chip, .input-login (+ :focus y
+     placeholder), .login-mensaje y #modalFicha .caja-modal.
+   - Bloque nuevo "SPRINT 3 (NILS)": anillo dorado en controles del modal y en tarjetas
+     (dibujado hacia dentro para no ser recortado por overflow), dorado profundo
+     #7A5C1F en textos pequeños sobre claro, áreas táctiles de 44px (< 1024px) y
+     sombra de transición del modal.
+
+NOTA: no se pudo abrir el sitio en un navegador desde el entorno del agente; las
+comprobaciones fueron estáticas (node --check y verificación de rutas en disco).
+Conviene probar manualmente: abrir una ficha con Enter y cerrar con Escape.

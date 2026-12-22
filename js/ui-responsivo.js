@@ -8,7 +8,7 @@
      2) Index: plegado de filtros en móvil (aria-expanded) y alternancia de la
         galería entre "cuadrícula editorial" y "lista compacta" (con animación).
      3) Accesibilidad: roles/etiquetas ARIA para las tarjetas generadas por
-        catalogo.js y manejo del foco del modal #modalFicha.
+        catalogo.js (el foco del modal #modalFicha lo gestiona recorrido/recorrido.js).
      4) Login: refuerzo del botón mostrar/ocultar contraseña (#btnTogglePassword).
 
    Regla híbrida (CONTEXT.md):
@@ -252,83 +252,12 @@ function observarGaleria() {
 }
 
 /* =====================================================================
-   5. ACCESIBILIDAD DEL MODAL #modalFicha (foco, aria-hidden y tabulador)
+   5. ACCESIBILIDAD DEL MODAL #modalFicha
+   (Sprint 3) El control del foco, aria-hidden y el tabulador del modal ahora
+   viven en recorrido/recorrido.js (abrirModalFicha / cerrarModalFicha), que es
+   el módulo dueño del modal. Se eliminó aquí el MutationObserver duplicado para
+   evitar que dos scripts guarden y restauren el foco al mismo tiempo.
    ===================================================================== */
-
-// Elemento que tenía el foco antes de abrir el modal (para devolverlo al cerrar)
-let elementoPrevioAlModal = null;
-
-/**
- * obtenerFocables(contenedor)
- * Devuelve los elementos con los que se puede interactuar con el teclado.
- */
-function obtenerFocables(contenedor) {
-  return Array.prototype.filter.call(
-    contenedor.querySelectorAll('a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'),
-    function (el) {
-      return el.offsetParent !== null; // solo los visibles
-    }
-  );
-}
-
-/**
- * inicializarAccesibilidadModal()
- * - Mantiene aria-hidden sincronizado con la visibilidad del modal.
- * - Al abrir: mueve el foco al botón de cierre; al cerrar: lo devuelve.
- * - Atrapa el tabulador dentro del modal mientras está abierto.
- */
-function inicializarAccesibilidadModal() {
-  const modal = document.getElementById("modalFicha");
-  if (!modal || typeof MutationObserver === "undefined") {
-    return;
-  }
-
-  let estabaVisible = false;
-
-  const observador = new MutationObserver(function () {
-    const visible = modal.classList.contains("abierto") && window.getComputedStyle(modal).display !== "none";
-
-    if (visible && !estabaVisible) {
-      // Se acaba de abrir
-      elementoPrevioAlModal = document.activeElement;
-      modal.setAttribute("aria-hidden", "false");
-      const cerrar = document.getElementById("btnCerrarModal");
-      if (cerrar) {
-        cerrar.focus();
-      }
-    } else if (!visible && estabaVisible) {
-      // Se acaba de cerrar
-      modal.setAttribute("aria-hidden", "true");
-      if (elementoPrevioAlModal && typeof elementoPrevioAlModal.focus === "function") {
-        elementoPrevioAlModal.focus();
-      }
-      elementoPrevioAlModal = null;
-    }
-    estabaVisible = visible;
-  });
-  observador.observe(modal, { attributes: true, attributeFilter: ["class", "style"] });
-
-  // Trampa de foco: Tab / Shift+Tab no salen del modal
-  modal.addEventListener("keydown", function (event) {
-    if (event.key !== "Tab") {
-      return;
-    }
-    const focables = obtenerFocables(modal);
-    if (focables.length === 0) {
-      return;
-    }
-    const primero = focables[0];
-    const ultimo = focables[focables.length - 1];
-
-    if (event.shiftKey && document.activeElement === primero) {
-      event.preventDefault();
-      ultimo.focus();
-    } else if (!event.shiftKey && document.activeElement === ultimo) {
-      event.preventDefault();
-      primero.focus();
-    }
-  });
-}
 
 /* =====================================================================
    6. LOGIN — BOTÓN MOSTRAR / OCULTAR CONTRASEÑA (#btnTogglePassword)
@@ -438,6 +367,5 @@ document.addEventListener("DOMContentLoaded", function () {
   inicializarFiltrosPlegables();
   inicializarAlternanciaVista();
   observarGaleria();
-  inicializarAccesibilidadModal();
   inicializarBotonPassword();
 });

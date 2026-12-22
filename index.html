@@ -18,7 +18,8 @@
   <!-- Estilos personalizados -->
   <link rel="stylesheet" href="css/estilos.css">
 </head>
-<body>
+<!-- data-base-path="": la ra\u00edz no necesita prefijo (las subcarpetas usan "../") -->
+<body data-base-path="">
 
   <!-- ================= NAVBAR COMPARTIDO (lo inyecta shared/layout.js) ================= -->
   <div id="navbar-container"></div>
@@ -176,7 +177,7 @@
             </button>
           </div>
           <p id="modalSala" class="text-[#9E7B36] text-xs uppercase tracking-[.25em] mb-2 pr-20"></p>
-          <h2 id="modalTitulo" class="fuente-titulo text-3xl mb-4 pr-20"></h2>
+          <h2 id="modalTitulo" tabindex="-1" class="fuente-titulo text-3xl mb-4 pr-20"></h2>
           <div class="linea-dorada mb-4"></div>
           <!-- Datos técnicos -->
           <dl class="text-sm grid grid-cols-3 gap-y-2 mb-4" aria-label="Datos técnicos de la pieza">

@@ -72,7 +72,7 @@
   <div id="alertaSistema" role="alert"></div>
 
   <!-- ================= MODAL DE FICHA TÉCNICA (mismo que index.html) ================= -->
-  <div id="modalFicha" role="dialog" aria-modal="true" aria-labelledby="modalTitulo" class="text-[#1A1A1A]">
+  <div id="modalFicha" role="dialog" aria-modal="true" aria-labelledby="modalTitulo" aria-describedby="modalContenido" aria-hidden="true" class="text-[#1A1A1A]">
     <div class="caja-modal">
       <div class="grid md:grid-cols-2">
         <div class="bg-[#0F0F0F]">
@@ -93,7 +93,7 @@
             </button>
           </div>
           <p id="modalSala" class="text-[#9E7B36] text-xs uppercase tracking-[.25em] mb-2 pr-20"></p>
-          <h2 id="modalTitulo" class="fuente-titulo text-3xl mb-4 pr-20"></h2>
+          <h2 id="modalTitulo" tabindex="-1" class="fuente-titulo text-3xl mb-4 pr-20"></h2>
           <div class="linea-dorada mb-4"></div>
           <dl class="text-sm grid grid-cols-3 gap-y-2 mb-4">
             <dt class="text-[#5C5852]">Sala</dt><dd id="modalCategoria" class="col-span-2"></dd>

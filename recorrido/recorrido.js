@@ -22,6 +22,10 @@ const CLAVE_MODERACION_LOCAL = "moderacion_comentarios_raices";
 let piezaActualModalId = null;
 let piezaActualModalObj = null;
 
+// Accesibilidad del modal: elemento que tenía el foco ANTES de abrir #modalFicha.
+// Al cerrar el modal el foco se devuelve exactamente a él (WAI-ARIA dialog pattern).
+let elementoFocoPrevio = null;
+
 /* =====================================================================
    FUNCIONES AUXILIARES (localStorage, sesión y alertas del sistema)
    ===================================================================== */
@@ -295,6 +299,12 @@ function abrirModalFicha(idPieza) {
     return;
   }
 
+  // ACCESIBILIDAD: recordamos qué elemento (tarjeta o botón) abrió el modal.
+  // Si el modal ya estaba abierto no pisamos el valor original.
+  if (!document.getElementById("modalFicha").classList.contains("abierto")) {
+    elementoFocoPrevio = document.activeElement;
+  }
+
   // Guardamos el ID y referencia de la pieza activa para comentarios y botón marcador
   piezaActualModalId = pieza.id;
   piezaActualModalObj = pieza;
@@ -330,12 +340,107 @@ function abrirModalFicha(idPieza) {
   // Renderizamos los comentarios aprobados de esta pieza
   renderizarComentarios(pieza.id);
 
+  // ACCESIBILIDAD: declaramos el rol de diálogo modal y lo marcamos como visible
+  // para tecnologías de apoyo (aria-hidden="false") ANTES de mostrarlo.
+  $("#modalFicha").attr({
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-hidden": "false"
+  });
+
   // Mostramos el modal manteniendo display:flex para centrarlo y animándolo con .fadeIn(250)
   $("#modalFicha")
     .addClass("abierto")
     .css("display", "flex")
     .hide()
     .fadeIn(250);
+
+  // ACCESIBILIDAD: movemos el foco al botón de cierre (o al título como alternativa)
+  moverFocoAlModal();
+}
+
+/**
+ * moverFocoAlModal()
+ * Lleva el foco del teclado al interior del modal recién abierto:
+ * primero al botón #btnCerrarModal y, si no existiera, al título #modalTitulo
+ * (al que se le da tabindex="-1" para que pueda recibir foco programático).
+ */
+function moverFocoAlModal() {
+  const titulo = document.getElementById("modalTitulo");
+  if (titulo) {
+    titulo.setAttribute("tabindex", "-1");
+  }
+
+  const destino = document.getElementById("btnCerrarModal") || titulo;
+  if (!destino) {
+    return;
+  }
+
+  destino.focus({ preventScroll: true });
+
+  // Si el navegador aún no pintó el modal (fadeIn en curso), reintentamos en el siguiente ciclo
+  if (document.activeElement !== destino) {
+    setTimeout(function () {
+      destino.focus({ preventScroll: true });
+    }, 0);
+  }
+}
+
+/**
+ * restaurarFocoPrevio(idPiezaPrevia)
+ * Devuelve el foco al elemento que abrió el modal. Si ese elemento ya no existe
+ * (por ejemplo, la galería se volvió a dibujar tras un filtro) busca el control
+ * equivalente de la misma pieza mediante su data-id.
+ */
+function restaurarFocoPrevio(idPiezaPrevia) {
+  let destino = elementoFocoPrevio;
+
+  if (!destino || !document.body.contains(destino) || typeof destino.focus !== "function") {
+    destino = null;
+    if (idPiezaPrevia !== null && idPiezaPrevia !== undefined) {
+      destino = document.querySelector(
+        '.btn-ver-ficha[data-id="' + idPiezaPrevia + '"], .tarjeta-agenda[data-id="' + idPiezaPrevia + '"]'
+      );
+    }
+  }
+
+  if (destino) {
+    destino.focus({ preventScroll: true });
+  }
+  elementoFocoPrevio = null;
+}
+
+/**
+ * manejarTabEnModal(event)
+ * Mantiene la navegación con Tab / Shift+Tab dentro del modal mientras está abierto
+ * (el foco "da la vuelta" del último al primer control y viceversa).
+ */
+function manejarTabEnModal(event) {
+  if (event.key !== "Tab") {
+    return;
+  }
+
+  const modal = document.getElementById("modalFicha");
+  const focables = Array.prototype.filter.call(
+    modal.querySelectorAll('a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'),
+    function (el) {
+      return el.offsetParent !== null; // solo controles visibles
+    }
+  );
+  if (focables.length === 0) {
+    return;
+  }
+
+  const primero = focables[0];
+  const ultimo = focables[focables.length - 1];
+
+  if (event.shiftKey && (document.activeElement === primero || document.activeElement === modal || !modal.contains(document.activeElement) || document.activeElement.id === "modalTitulo")) {
+    event.preventDefault();
+    ultimo.focus();
+  } else if (!event.shiftKey && document.activeElement === ultimo) {
+    event.preventDefault();
+    primero.focus();
+  }
 }
 
 /**
@@ -347,6 +452,11 @@ function cerrarModalFicha() {
   if (!$modal.is(":visible")) {
     return;
   }
+
+  // ACCESIBILIDAD: primero devolvemos el foco a quien abrió el modal y DESPUÉS
+  // marcamos aria-hidden="true" (así nunca queda el foco dentro de un área oculta).
+  restaurarFocoPrevio(piezaActualModalId);
+  $modal.attr("aria-hidden", "true");
 
   $modal.fadeOut(200, function () {
     $(this).removeClass("abierto");
@@ -1218,6 +1328,14 @@ document.addEventListener("DOMContentLoaded", function () {
       cerrarModalFicha();
     }
   });
+  // Navegación con Tab dentro del modal (el foco no escapa hacia la página de fondo)
+  modalFicha.addEventListener("keydown", manejarTabEnModal);
+  // Estado inicial accesible: cerrado y oculto para lectores de pantalla
+  modalFicha.setAttribute("role", "dialog");
+  modalFicha.setAttribute("aria-modal", "true");
+  if (!modalFicha.classList.contains("abierto")) {
+    modalFicha.setAttribute("aria-hidden", "true");
+  }
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") {
       cerrarModalFicha();
