@@ -776,3 +776,43 @@ Rama: sprint3-nils
 NOTA: no se pudo abrir el sitio en un navegador desde el entorno del agente; las
 comprobaciones fueron estáticas (node --check y verificación de rutas en disco).
 Conviene probar manualmente: abrir una ficha con Enter y cerrar con Escape.
+
+
+=====================================================================
+CIERRE OFICIAL DEL SPRINT 3 — Ordenamiento, filtros activos y cierre del proyecto
+Módulo de Jorge + Cierre Técnico y Documental
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+Rama: sprint3-nils -> main
+
+1) js/catalogo.js e index.html (MODIFICADOS / CONSOLIDADOS)
+   - Se integró el ordenamiento `#ordenCatalogo` (Orden editorial, Título A-Z,
+     Título Z-A, Departamento A-Z, Sala A-Z) directamente en `js/catalogo.js`
+     (`ordenarPiezasCatalogo`) aplicándose sobre la lista filtrada sin perder
+     ningún filtro activo.
+   - Se consolidó el contenedor `#resumenFiltrosActivos` (`renderizarResumenFiltrosActivos`
+     y `quitarFiltroCatalogo`) con chips removibles para búsqueda, sala,
+     departamento, etiqueta y orden.
+   - Se retiraron los listeners duplicados de orden/chips en `js/filtros-validacion.js`,
+     conservando únicamente la validación de entrada del buscador y del login.
+   - Verificados el esqueleto de carga (`mostrarEstadoCargaCatalogo`) y el estado
+     vacío (`#mensajeSinResultados`).
+
+2) eventos/index.html y eventos/eventos.js (MODIFICADOS)
+   - Nuevo selector `#ordenEventos` (Fecha más próxima, Fecha más lejana,
+     Título A-Z, Departamento A-Z) aplicado sobre los eventos filtrados.
+   - Nuevo indicador `#resumenFiltrosEventos` con chips removibles para
+     departamento, categoría y orden.
+   - Nuevo esqueleto de carga curatorial (`mostrarEsqueletoEventos`) y estado
+     vacío (`#eventosSinResultados`) coherentes con la estética del Louvre.
+
+3) Cierre documental y verificación final (CONTEXT.md + repositorio)
+   - `CONTEXT.md` actualizado declarando el cierre oficial del Sprint 3,
+     dejando explícito que `js/datos.js` fue retirado, que la funcionalidad se
+     consolidó sobre los módulos reales (sin depender de los 4 scripts separados
+     del plan inicial del Sprint 2) y documentando como trabajo futuro el panel
+     admin CRUD completo y la migración a Supabase Auth.
+   - Verificado: 0 referencias a `datos.js`, `DB_RAICES` u `obtenerPiezasCompletas`
+     en archivos `.html` y `.js`; `.env.local` ignorado por `.gitignore`; sintaxis
+     de todos los scripts validada con `node --check`.
+   - Estado: PROYECTO SPRINT 3 CERRADO Y FUSIONADO EN `main`.

@@ -426,48 +426,11 @@ function validarFormularioLogin(event) {
    ===================================================================== */
 
 document.addEventListener("DOMContentLoaded", function () {
-  // --- A) Inicialización en index.html (catálogo) ---
-  const selectOrden = document.getElementById("ordenCatalogo");
+  // --- A) Inicialización en index.html (validación del buscador; orden y chips consolidados en catalogo.js) ---
   const inputBuscador = document.getElementById("buscador");
-  const selectCategoria = document.getElementById("filtroCategoria");
-  const selectDepartamento = document.getElementById("filtroDepartamento");
-  const selectEtiqueta = document.getElementById("filtroEtiqueta");
-  const btnLimpiar = document.getElementById("btnLimpiarFiltros");
-  const contenedorChips = document.getElementById("resumenFiltrosActivos");
-
-  if (selectOrden && inputBuscador) {
-    // Al cambiar el ordenamiento, ordenamos y repintamos con los filtros activos
-    selectOrden.addEventListener("change", ordenarCatalogoActual);
-
-    // Al escribir en el buscador: validamos caracteres/espacios y mantenemos el orden activo
-    inputBuscador.addEventListener("input", function () {
-      validarEntradaBuscador();
-      ordenarCatalogoActual();
-    });
-
-    // Al cambiar cualquiera de los 3 filtros, conservamos el ordenamiento y refrescamos chips
-    selectCategoria.addEventListener("change", ordenarCatalogoActual);
-    selectDepartamento.addEventListener("change", ordenarCatalogoActual);
-    selectEtiqueta.addEventListener("change", ordenarCatalogoActual);
-
-    // Al limpiar todos los filtros, reiniciamos también el orden, el aviso y los chips
-    if (btnLimpiar) {
-      btnLimpiar.addEventListener("click", function () {
-        selectOrden.value = "";
-        $("#avisoBuscador").addClass("hidden").text("");
-        actualizarResumenFiltros();
-      });
-    }
-
-    // Delegación nativa para quitar un filtro puntual desde su chip
-    if (contenedorChips) {
-      contenedorChips.addEventListener("click", function (event) {
-        const btnQuitar = event.target.closest(".chip-filtro-activo__quitar");
-        if (btnQuitar) {
-          quitarFiltroIndividual(btnQuitar.dataset.filtro);
-        }
-      });
-    }
+  if (inputBuscador) {
+    // Fase de captura: limpia caracteres no válidos antes de que catalogo.js filtre
+    inputBuscador.addEventListener("input", validarEntradaBuscador, true);
   }
 
   // --- B) Inicialización en login/index.html (validación estructurada) ---

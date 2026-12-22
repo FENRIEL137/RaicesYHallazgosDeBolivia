@@ -34,29 +34,41 @@
       </div>
     </section>
 
-    <!-- ================= FILTROS ================= -->
-    <section class="eventos-filtros">
+    <!-- ================= FILTROS Y ORDENAMIENTO ================= -->
+    <section class="eventos-filtros" role="search" aria-label="Filtrar y ordenar agenda cultural">
       <div class="eventos-filtros__interior">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
           <div>
             <label for="filtroDepartamentoEvento" class="eventos-filtros__etiqueta">Departamento</label>
-            <select id="filtroDepartamentoEvento" class="control-explora">
+            <select id="filtroDepartamentoEvento" class="control-explora" aria-controls="listaEventos">
               <option value="">Todos los departamentos</option>
             </select>
           </div>
           <div>
             <label for="filtroCategoriaEvento" class="eventos-filtros__etiqueta">Tipo de evento</label>
-            <select id="filtroCategoriaEvento" class="control-explora">
+            <select id="filtroCategoriaEvento" class="control-explora" aria-controls="listaEventos">
               <option value="">Todas las categorías</option>
             </select>
           </div>
-          <div class="lg:col-span-2 flex items-center justify-between gap-4">
-            <p id="contadorEventos" class="font-semibold text-[#1A1A1A] text-sm" role="status">Cargando...</p>
+          <div>
+            <label for="ordenEventos" class="eventos-filtros__etiqueta">Ordenar por</label>
+            <select id="ordenEventos" class="control-explora" aria-label="Ordenar eventos" aria-controls="listaEventos">
+              <option value="fecha-asc">Fecha más próxima</option>
+              <option value="fecha-desc">Fecha más lejana</option>
+              <option value="titulo-asc">Título (A-Z)</option>
+              <option value="departamento-asc">Departamento (A-Z)</option>
+            </select>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <p id="contadorEventos" class="font-semibold text-[#1A1A1A] text-sm" role="status" aria-live="polite">Cargando...</p>
             <button id="btnLimpiarFiltrosEventos" type="button" class="btn-contorno !text-[#9E7B36] !border-[#9E7B36] hover:!text-[#0F0F0F]">
-              <i class="bi bi-x-circle"></i> Limpiar filtros
+              <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar
             </button>
           </div>
         </div>
+
+        <!-- Indicador de filtros activos en eventos (chips removibles) -->
+        <div id="resumenFiltrosEventos" class="resumen-filtros hidden" role="region" aria-label="Filtros activos de eventos"></div>
       </div>
     </section>
 
