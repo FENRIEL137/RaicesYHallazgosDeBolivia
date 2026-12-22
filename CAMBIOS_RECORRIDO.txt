@@ -674,3 +674,34 @@ ARCHIVOS MODIFICADOS
      `filtros-validacion.js`, `sesion-recorrido-s2.js`) están integrados y
      listos en `main`.
    - Estado: SPRINT 2 CERRADO Y FUSIONADO EN `main`.
+
+
+=====================================================================
+SPRINT 3 — Helpers pages / user_preferences y modal informativo (Santiago)
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+Rama: sprint3-gabriel
+
+ARCHIVOS MODIFICADOS
+- js/supabase-config.js, shared/footer.html, shared/layout.js, css/estilos.css
+
+1) Supabase (`public.pages`) y `js/supabase-config.js`
+   - Verificada la tabla `pages` vía Management API: existen páginas
+     publicadas (`acerca-de`, `contacto`, `privacidad`, `acerca-del-museo`)
+     y se agregó el registro `borrador-reglamento` con `publicado = false`
+     para evidenciar el filtrado `publicado=eq.true`.
+   - `obtenerPaginasSupabase()` envuelto en `try/catch` devolviendo `[]` ante
+     error de red, junto a `obtenerPreferenciasUsuarioSupabase(userId)` y
+     `guardarPreferenciasUsuarioSupabase(userId, { idioma, recibir_newsletter })`
+     (PATCH -> POST con fallback limpio en `localStorage` `preferencias_raices_<user_id>`).
+
+2) `shared/footer.html`, `shared/layout.js` y `css/estilos.css`
+   - Footer enlazado a "Acerca de", "Contacto" y "Privacidad" mediante
+     `data-pagina-slug`, más el contenedor discreto `#resumenPreferenciasFooter`.
+   - `shared/layout.js` inyecta `#modalPaginaInformativa` de forma reutilizable
+     en cualquier vista del sitio (con respaldo de eventos si no se carga
+     `js/paginas-preferencias.js`) y ejecuta `aplicarPreferenciasEnLayout()`:
+     cuando existe `sesion_raices`, consulta `user_preferences`, aplica el
+     idioma al documento y muestra discretamente el idioma y estado del boletín
+     en el footer.
+   - Sin referencias a `js/datos.js` y `.env.local` fuera de Git.

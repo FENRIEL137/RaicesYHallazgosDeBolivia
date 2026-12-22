@@ -1260,3 +1260,27 @@ body.vista-movil .btn-filtros-movil { display: inline-flex; }
 @media (max-width: 639px) {
   .control-orden { width: 100%; min-width: 0; }
 }
+
+
+/* =====================================================================
+   SPRINT 3 (SANTIAGO) — PREFERENCIAS DISCRETAS EN EL FOOTER
+   ===================================================================== */
+.footer-louvre__preferencias {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .75rem;
+  font-size: .74rem;
+  letter-spacing: .06em;
+  color: #D6CFC2;
+}
+.footer-louvre__preferencias i {
+  color: var(--dorado);
+  margin-right: .25rem;
+}
+.footer-louvre__preferencias strong {
+  color: #FFFFFF;
+  font-weight: 600;
+}
