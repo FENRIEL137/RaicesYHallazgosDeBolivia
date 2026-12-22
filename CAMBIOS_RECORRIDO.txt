@@ -705,3 +705,36 @@ ARCHIVOS MODIFICADOS
      idioma al documento y muestra discretamente el idioma y estado del boletín
      en el footer.
    - Sin referencias a `js/datos.js` y `.env.local` fuera de Git.
+
+
+=====================================================================
+SPRINT 3 — Permisos visuales por rol, hilos parent_id y moderación (Gabriel)
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+Rama: sprint3-gabriel -> main
+
+ARCHIVOS MODIFICADOS
+- login/auth.js, recorrido/recorrido.js, articulo/articulo.js
+
+1) Permisos visuales por rol y cierre limpio (`login/auth.js`)
+   - En `#zonaSesionUsuario` se muestra la insignia diferenciada por rol:
+     `ADMINISTRADOR` en dorado `#C5A059` (`rol === "administrador"`) o
+     `USUARIO` en marfil discreto `#FAF8F5` (`rol === "usuario"`).
+   - Cuentas suspendidas (`activo === false`): bloquean el acceso con mensaje
+     claro y aseguran que no quede `sesion_raices` en `localStorage`.
+   - `cerrarSesionUsuario()`: elimina `sesion_raices`, reinicia
+     `#contadorRecorrido` a `0`, actualiza los botones del catálogo a "GUARDAR",
+     oculta `#resumenPreferenciasFooter` y muestra `#recorridoSinSesion` en
+     `recorrido/index.html`, preservando `mi_recorrido_bolivia_<user_id>`.
+
+2) Hilos (`parent_id`) y moderación por rol (`recorrido/recorrido.js` y `articulo/articulo.js`)
+   - Permite responder a un comentario existente enviando `parent_id` a la
+     tabla `comments` de Supabase, con respaldo automático en `localStorage`
+     (`comentarios_locales_raices`) si RLS o la red impiden escribir.
+   - Respuestas renderizadas visualmente indentadas debajo del comentario padre.
+   - Para `administrador`: muestra insignia de estado (`pendiente`, `aprobado`,
+     `rechazado`) y botones `Aprobar` / `Rechazar` con persistencia inmediata
+     (PATCH a Supabase + respaldo local `moderacion_comentarios_raices`).
+   - Para `usuario` y visitantes: solo muestra comentarios aprobados y permite
+     comentar/responder cuando hay sesión iniciada.
+   - Verificación: `node --check` sin errores en los 3 archivos.

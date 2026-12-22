@@ -179,9 +179,11 @@ async function manejarSubmitLogin(event) {
   }
 
   // Caso B: el usuario existe pero su cuenta está suspendida (activo === false)
+  // Garantizamos que no quede ninguna sesión activa en localStorage
   if (usuarioEncontrado.activo === false) {
+    localStorage.removeItem(CLAVE_SESION_AUTH);
     mostrarMensajeLogin(
-      "Tu cuenta se encuentra suspendida. Contacta con la curaduría del museo.",
+      "Tu cuenta se encuentra suspendida y no tiene permiso de acceso. Contacta con la curaduría del museo.",
       false
     );
     boton.disabled = false;
@@ -293,6 +295,10 @@ function cerrarSesionUsuario() {
   if (typeof sincronizarBotonesCatalogo === "function") {
     sincronizarBotonesCatalogo();
   }
+  // Ocultamos el resumen discreto de preferencias en el footer si existe
+  if (typeof aplicarPreferenciasEnLayout === "function") {
+    aplicarPreferenciasEnLayout();
+  }
 
   // Si existe la alerta flotante del museo, informamos el cierre de sesión
   if ($("#alertaSistema").length > 0) {
@@ -326,18 +332,26 @@ function verificarSesionUI() {
 
   if (sesion) {
     // --- USUARIO AUTENTICADO ---
-    // Renderizamos nombre, insignia dorada con rol y botón #btnCerrarSesion
+    // Insignia visual diferenciada por rol:
+    // - administrador: dorado Louvre (#C5A059) con texto negro museo
+    // - usuario: marfil discreto (#FAF8F5) con borde sutil
+    const esAdmin = sesion.rol === "administrador";
+    const textoRol = esAdmin ? "ADMINISTRADOR" : "USUARIO";
+    const clasesInsigniaRol = esAdmin
+      ? "bg-[#C5A059] text-[#0F0F0F] border border-[#C5A059]"
+      : "bg-[#FAF8F5] text-[#1A1A1A] border border-[#E5E0D8]";
+
     const htmlPerfil =
       '<div class="flex items-center gap-3 flex-wrap justify-end">' +
         '<div class="flex items-center gap-2 text-right">' +
-          '<i class="bi bi-person-circle text-[#C5A059] text-base"></i>' +
+          '<i class="bi bi-person-circle text-[#C5A059] text-base" aria-hidden="true"></i>' +
           '<span class="text-white font-medium text-xs md:text-sm">' + sesion.nombre + "</span>" +
-          '<span class="bg-[#C5A059] text-[#0F0F0F] text-[10px] uppercase tracking-widest font-semibold px-2 py-0.5">' +
-            sesion.rol +
+          '<span class="' + clasesInsigniaRol + ' text-[10px] uppercase tracking-widest font-semibold px-2 py-0.5">' +
+            textoRol +
           "</span>" +
         "</div>" +
         '<button id="btnCerrarSesion" type="button" class="btn-contorno !py-1 !px-3 text-xs">' +
-          '<i class="bi bi-box-arrow-right"></i> Salir' +
+          '<i class="bi bi-box-arrow-right" aria-hidden="true"></i> Salir' +
         "</button>" +
       "</div>";
 

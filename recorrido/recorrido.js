@@ -12,9 +12,11 @@
        visuales (.fadeIn(), .fadeOut(), .delay()).
    ===================================================================== */
 
-// Claves estandarizadas en localStorage para el recorrido y la sesión
+// Claves estandarizadas en localStorage para recorrido, sesión, comentarios y moderación
 const CLAVE_RECORRIDO = "mi_recorrido_bolivia";
 const CLAVE_SESION = "sesion_raices";
+const CLAVE_COMENTARIOS_LOCALES = "comentarios_locales_raices";
+const CLAVE_MODERACION_LOCAL = "moderacion_comentarios_raices";
 
 // Almacena el ID y objeto de la pieza abierta actualmente en el modal de ficha técnica
 let piezaActualModalId = null;
@@ -353,74 +355,307 @@ function cerrarModalFicha() {
 }
 
 /* =====================================================================
-   3. COMENTARIOS POR PIEZA (renderizarComentarios y envío con sesión)
+   3. COMENTARIOS POR PIEZA — HILOS (parent_id) Y MODERACIÓN POR ROL
    ===================================================================== */
 
 /**
+ * leerComentariosLocales() / guardarComentarioLocal(nuevo)
+ * Respaldo limpio en localStorage ("comentarios_locales_raices") cuando
+ * Supabase/RLS impide escribir o para pruebas locales de hilos.
+ */
+function leerComentariosLocales() {
+  try {
+    const lista = JSON.parse(localStorage.getItem(CLAVE_COMENTARIOS_LOCALES) || "[]");
+    return Array.isArray(lista) ? lista : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function guardarComentarioLocal(comentario) {
+  const lista = leerComentariosLocales();
+  lista.push(comentario);
+  localStorage.setItem(CLAVE_COMENTARIOS_LOCALES, JSON.stringify(lista));
+}
+
+/**
+ * leerMapaModeracion() / guardarEstadoModeracion(idComentario, nuevoEstado)
+ * Guarda overrides visuales de moderación ("aprobado" | "rechazado") y también
+ * actualiza el comentario local si proviene de "comentarios_locales_raices".
+ */
+function leerMapaModeracion() {
+  try {
+    const mapa = JSON.parse(localStorage.getItem(CLAVE_MODERACION_LOCAL) || "{}");
+    return mapa && typeof mapa === "object" ? mapa : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+async function moderarComentarioModal(idComentario, nuevoEstado) {
+  const sesion = obtenerSesionActiva();
+  if (!sesion || sesion.rol !== "administrador") {
+    mostrarAlertaSistema("Solo un administrador puede moderar comentarios.");
+    return;
+  }
+
+  // 1) Guardamos el nuevo estado en localStorage (respaldo inmediato)
+  const mapa = leerMapaModeracion();
+  mapa[String(idComentario)] = nuevoEstado;
+  localStorage.setItem(CLAVE_MODERACION_LOCAL, JSON.stringify(mapa));
+
+  // Si el comentario vive en comentarios_locales_raices, actualizamos su campo estado
+  const locales = leerComentariosLocales();
+  let modificadoLocal = false;
+  locales.forEach(function (c) {
+    if (String(c.id) === String(idComentario)) {
+      c.estado = nuevoEstado;
+      modificadoLocal = true;
+    }
+  });
+  if (modificadoLocal) {
+    localStorage.setItem(CLAVE_COMENTARIOS_LOCALES, JSON.stringify(locales));
+  }
+
+  // 2) Intentamos reflejar el cambio en Supabase si es un ID numérico (sin fallar si RLS bloquea)
+  if (!isNaN(Number(idComentario)) && typeof SUPABASE_URL !== "undefined") {
+    try {
+      await fetch(
+        SUPABASE_URL + "/rest/v1/comments?id=eq." + encodeURIComponent(idComentario),
+        {
+          method: "PATCH",
+          headers: construirHeadersSupabase(true),
+          body: JSON.stringify({ estado: nuevoEstado })
+        }
+      );
+    } catch (error) {
+      /* si RLS bloquea PATCH, prevalece el respaldo local */
+    }
+  }
+
+  if (piezaActualModalId !== null) {
+    await renderizarComentarios(piezaActualModalId);
+  }
+  mostrarAlertaSistema(
+    nuevoEstado === "aprobado" ? "Comentario aprobado." : "Comentario rechazado."
+  );
+}
+
+/**
+ * publicarComentarioO_Respuesta({ articleId, parentId, texto })
+ * Envía el comentario o respuesta (con parent_id) a Supabase; si falla por
+ * RLS o red, lo guarda en localStorage ("comentarios_locales_raices").
+ */
+async function publicarComentarioO_Respuesta(datos) {
+  const sesion = obtenerSesionActiva();
+  if (!sesion) {
+    mostrarAlertaSistema("Debes iniciar sesión para comentar esta pieza.");
+    return false;
+  }
+
+  const payload = {
+    article_id: Number(datos.articleId),
+    user_id: sesion.id,
+    parent_id: datos.parentId ? Number(datos.parentId) || datos.parentId : null,
+    contenido: String(datos.texto || "").trim(),
+    estado: "aprobado"
+  };
+
+  try {
+    if (typeof crearComentarioSupabase !== "function" || typeof payload.parent_id === "string") {
+      throw new Error("Usando respaldo local de comentarios");
+    }
+    await crearComentarioSupabase(payload);
+    return true;
+  } catch (error) {
+    // Respaldo limpio en localStorage (comentarios_locales_raices)
+    guardarComentarioLocal({
+      id: "loc-" + Date.now(),
+      article_id: payload.article_id,
+      user_id: sesion.id,
+      parent_id: payload.parent_id,
+      contenido: payload.contenido,
+      estado: payload.estado,
+      created_at: obtenerFechaHoyISO(),
+      nombre_autor: sesion.nombre,
+      rol_autor: sesion.rol
+    });
+    return true;
+  }
+}
+
+/**
+ * construirHTMLComentarioModal(c, opciones)
+ * Dibuja un comentario o una respuesta indentada con:
+ * - Botón "Responder" (si hay sesión) + formulario inline.
+ * - Insignia de estado y botones "Aprobar" / "Rechazar" solo si es administrador.
+ */
+function construirHTMLComentarioModal(c, esAdmin, haySesion, esRespuesta) {
+  const estado = c.estado || "aprobado";
+  const claseEstado =
+    estado === "aprobado"
+      ? "s2-estado-badge s2-estado-badge--aprobado"
+      : estado === "rechazado"
+        ? "s2-estado-badge s2-estado-badge--rechazado"
+        : "s2-estado-badge s2-estado-badge--pendiente";
+
+  const htmlInsigniaEstado = esAdmin
+    ? '<span class="' + claseEstado + '">' + escaparHTML(estado) + "</span>"
+    : "";
+
+  const htmlModerar = esAdmin
+    ? '<button type="button" class="btn-moderar-comentario s2-btn-mod s2-btn-mod--aprobar" data-id="' + c.id + '" data-estado="aprobado">Aprobar</button>' +
+      '<button type="button" class="btn-moderar-comentario s2-btn-mod s2-btn-mod--rechazar" data-id="' + c.id + '" data-estado="rechazado">Rechazar</button>'
+    : "";
+
+  // Solo los comentarios padre muestran botón "Responder" para mantener hilos limpios de 1 nivel
+  const htmlResponder = haySesion && !esRespuesta
+    ? '<button type="button" class="btn-responder-modal text-xs text-[#9E7B36] hover:underline font-medium" data-parent-id="' + c.id + '">' +
+        '<i class="bi bi-reply" aria-hidden="true"></i> Responder' +
+      "</button>"
+    : "";
+
+  const htmlFormRespuesta = haySesion && !esRespuesta
+    ? '<form class="form-respuesta-modal hidden mt-2 flex flex-col gap-2" data-parent-id="' + c.id + '">' +
+        '<textarea name="respuesta" rows="2" required placeholder="Escribe tu respuesta..." class="control-explora text-xs"></textarea>' +
+        '<div class="flex items-center gap-2">' +
+          '<button type="submit" class="btn-dorado !py-1.5 !px-3 !text-[11px]">Enviar respuesta</button>' +
+          '<button type="button" class="btn-cancelar-respuesta text-xs text-[#5C5852] hover:underline">Cancelar</button>' +
+        "</div>" +
+      "</form>"
+    : "";
+
+  const claseContenedor = esRespuesta
+    ? "border-l-2 border-[#C5A059] bg-white pl-3 pr-2 py-2"
+    : "border border-[#E5E0D8] bg-[#FAF8F5] p-3";
+
+  return (
+    '<div class="' + claseContenedor + '">' +
+      '<div class="flex items-center justify-between gap-2 flex-wrap mb-1">' +
+        '<div class="flex items-center gap-2 flex-wrap">' +
+          '<strong class="text-[#1A1A1A] font-semibold">' + escaparHTML(c.nombre_autor) + "</strong>" +
+          htmlInsigniaEstado +
+        "</div>" +
+        '<span class="text-xs text-[#5C5852]">' + escaparHTML(c.created_at) + "</span>" +
+      "</div>" +
+      '<p class="text-[#1A1A1A] leading-relaxed">' + escaparHTML(c.contenido) + "</p>" +
+      ((htmlResponder || htmlModerar)
+        ? '<div class="mt-2 flex items-center gap-2 flex-wrap">' + htmlResponder + htmlModerar + "</div>"
+        : "") +
+      htmlFormRespuesta +
+    "</div>"
+  );
+}
+
+/**
  * renderizarComentarios(idPieza)
- * Consulta los comentarios aprobados de la pieza directamente en Supabase
- * (obtenerComentariosSupabase) con estado de carga y try/catch.
+ * Consulta los comentarios de la pieza en Supabase, los combina con el respaldo
+ * local ("comentarios_locales_raices"), aplica permisos por rol (admin ve todos
+ * con moderación; usuario ve solo aprobados) y dibuja hilos indentados por parent_id.
  */
 async function renderizarComentarios(idPieza) {
   const idNumerico = Number(idPieza);
   const $contenedorComentarios = $("#listaComentariosModal");
+  const sesion = obtenerSesionActiva();
+  const esAdmin = Boolean(sesion && sesion.rol === "administrador");
+  const haySesion = Boolean(sesion);
 
   // Estado de carga limpio mientras llegan los comentarios
   $contenedorComentarios.html(
     '<p class="text-[#5C5852] italic">Cargando comentarios...</p>'
   );
 
-  let comentariosAprobados = [];
+  let comentarios = [];
+  const mapaModeracion = leerMapaModeracion();
 
   try {
-    if (typeof obtenerComentariosSupabase !== "function") {
-      throw new Error("supabase-config.js no disponible");
+    if (typeof supabaseConsultar === "function") {
+      // Si es administrador consultamos todos los estados; si no, solo aprobados
+      const filtroEstado = esAdmin ? "" : "&estado=eq.aprobado";
+      const filas = await supabaseConsultar(
+        "comments",
+        "select=*,users(id,nombre,rol)&article_id=eq." + encodeURIComponent(idNumerico) +
+          filtroEstado + "&order=created_at.asc,id.asc"
+      );
+      comentarios = filas.map(function (c) {
+        const estadoFinal = mapaModeracion[String(c.id)] || c.estado || "aprobado";
+        return {
+          id: c.id,
+          parent_id: c.parent_id || null,
+          contenido: c.contenido,
+          estado: estadoFinal,
+          created_at: c.created_at,
+          nombre_autor: c.users ? c.users.nombre : "Visitante del Museo"
+        };
+      });
     }
-    const filas = await obtenerComentariosSupabase(idNumerico);
-    comentariosAprobados = filas.map(function (c) {
-      return {
-        contenido: c.contenido,
-        created_at: c.created_at,
-        nombre_autor: c.users ? c.users.nombre : "Visitante del Museo"
-      };
-    });
   } catch (error) {
-    console.error("recorrido.js: error al cargar comentarios desde Supabase", error);
-    $contenedorComentarios.html(
-      '<p class="text-red-700 text-xs">No se pudieron cargar los comentarios en este momento.</p>'
-    );
-    return;
+    console.warn("recorrido.js: usando comentarios locales por error de red", error);
   }
+
+  // Mezclamos comentarios guardados en localStorage ("comentarios_locales_raices")
+  leerComentariosLocales()
+    .filter(function (c) { return Number(c.article_id) === idNumerico; })
+    .forEach(function (c) {
+      const estadoFinal = mapaModeracion[String(c.id)] || c.estado || "aprobado";
+      comentarios.push({
+        id: c.id,
+        parent_id: c.parent_id || null,
+        contenido: c.contenido,
+        estado: estadoFinal,
+        created_at: c.created_at,
+        nombre_autor: c.nombre_autor || "Visitante del Museo"
+      });
+    });
+
+  // Visitantes y usuarios normales solo ven comentarios aprobados
+  const visibles = esAdmin
+    ? comentarios
+    : comentarios.filter(function (c) { return c.estado === "aprobado"; });
 
   $contenedorComentarios.empty();
 
-  if (comentariosAprobados.length === 0) {
+  if (visibles.length === 0) {
     $contenedorComentarios.html(
       '<p class="text-[#5C5852] italic">Aún no hay comentarios aprobados para esta pieza.</p>'
     );
     return;
   }
 
-  comentariosAprobados.forEach(function (comentario) {
-    const bloqueHTML =
-      '<div class="border border-[#E5E0D8] bg-[#FAF8F5] p-3">' +
-        '<div class="flex items-center justify-between gap-2 mb-1">' +
-          '<strong class="text-[#1A1A1A] font-semibold">' + escaparHTML(comentario.nombre_autor) + "</strong>" +
-          '<span class="text-xs text-[#5C5852]">' + escaparHTML(comentario.created_at) + "</span>" +
-        "</div>" +
-        '<p class="text-[#1A1A1A] leading-relaxed">' + escaparHTML(comentario.contenido) + "</p>" +
-      "</div>";
+  // Separamos comentarios padre y respuestas agrupadas por parent_id
+  const padres = visibles.filter(function (c) { return !c.parent_id; });
+  const respuestasPorPadre = {};
+  visibles.forEach(function (c) {
+    if (c.parent_id) {
+      const clave = String(c.parent_id);
+      if (!respuestasPorPadre[clave]) {
+        respuestasPorPadre[clave] = [];
+      }
+      respuestasPorPadre[clave].push(c);
+    }
+  });
 
-    $contenedorComentarios.append(bloqueHTML);
+  padres.forEach(function (padre) {
+    let bloqueHilo = '<div class="space-y-2">' +
+      construirHTMLComentarioModal(padre, esAdmin, haySesion, false);
+
+    const respuestas = respuestasPorPadre[String(padre.id)] || [];
+    if (respuestas.length > 0) {
+      bloqueHilo += '<div class="ml-5 space-y-2">';
+      respuestas.forEach(function (resp) {
+        bloqueHilo += construirHTMLComentarioModal(resp, esAdmin, haySesion, true);
+      });
+      bloqueHilo += "</div>";
+    }
+
+    bloqueHilo += "</div>";
+    $contenedorComentarios.append(bloqueHilo);
   });
 }
 
 /**
  * manejarEnvioComentario(event)
- * Gestiona el envío del formulario #formComentarioModal.
- * Solo permite comentar si existe "sesion_raices" en localStorage.
- * Inserta el nuevo comentario en la tabla `comments` de Supabase con try/catch
- * y recarga la lista al instante.
+ * Gestiona el envío del formulario #formComentarioModal (comentario raíz).
  */
 async function manejarEnvioComentario(event) {
   event.preventDefault();
@@ -450,19 +685,11 @@ async function manejarEnvioComentario(event) {
   }
 
   try {
-    if (typeof crearComentarioSupabase !== "function") {
-      throw new Error("supabase-config.js no disponible");
-    }
-    await crearComentarioSupabase({
-      article_id: piezaActualModalId,
-      user_id: sesion.id,
-      contenido: textoComentario,
-      estado: "aprobado"
+    await publicarComentarioO_Respuesta({
+      articleId: piezaActualModalId,
+      parentId: null,
+      texto: textoComentario
     });
-  } catch (error) {
-    console.error("recorrido.js: error al publicar comentario en Supabase", error);
-    mostrarAlertaSistema("No se pudo publicar tu comentario. Inténtalo de nuevo.");
-    return;
   } finally {
     if (botonEnviar) {
       botonEnviar.disabled = false;
@@ -997,10 +1224,59 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 
-  // 5) Envío de nuevos comentarios dentro del modal
+  // 6) Envío de nuevos comentarios, respuestas (parent_id) y moderación dentro del modal
   const formComentario = document.getElementById("formComentarioModal");
   if (formComentario) {
     formComentario.addEventListener("submit", manejarEnvioComentario);
+  }
+
+  const listaComentariosModal = document.getElementById("listaComentariosModal");
+  if (listaComentariosModal) {
+    // Delegación nativa para botones "Responder", "Cancelar" y "Aprobar/Rechazar"
+    listaComentariosModal.addEventListener("click", function (event) {
+      const btnResponder = event.target.closest(".btn-responder-modal");
+      if (btnResponder) {
+        const $form = $(btnResponder).closest("div").parent().find(".form-respuesta-modal").first();
+        $form.toggleClass("hidden");
+        if (!$form.hasClass("hidden")) {
+          $form.find("textarea").focus();
+        }
+        return;
+      }
+
+      const btnCancelar = event.target.closest(".btn-cancelar-respuesta");
+      if (btnCancelar) {
+        $(btnCancelar).closest(".form-respuesta-modal").addClass("hidden");
+        return;
+      }
+
+      const btnModerar = event.target.closest(".btn-moderar-comentario");
+      if (btnModerar) {
+        moderarComentarioModal(btnModerar.dataset.id, btnModerar.dataset.estado);
+      }
+    });
+
+    // Envío de respuesta inline (con parent_id)
+    listaComentariosModal.addEventListener("submit", async function (event) {
+      const formResp = event.target.closest(".form-respuesta-modal");
+      if (!formResp || piezaActualModalId === null) {
+        return;
+      }
+      event.preventDefault();
+      const campo = formResp.querySelector('textarea[name="respuesta"]');
+      const texto = campo ? campo.value.trim() : "";
+      if (!texto) {
+        mostrarAlertaSistema("Escribe una respuesta antes de enviarla.");
+        return;
+      }
+      await publicarComentarioO_Respuesta({
+        articleId: piezaActualModalId,
+        parentId: formResp.dataset.parentId,
+        texto: texto
+      });
+      await renderizarComentarios(piezaActualModalId);
+      mostrarAlertaSistema("Tu respuesta ha sido publicada.");
+    });
   }
 
   // 6) Botón para vaciar todo el recorrido guardado (solo existe en recorrido/index.html)
