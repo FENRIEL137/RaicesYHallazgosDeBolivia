@@ -63,6 +63,31 @@
         <a href="../index.html#exploracion" class="btn-dorado inline-block mt-8">Explorar la colección</a>
       </div>
     </section>
+
+    <!-- ================= APARTADO SEPARADO: EVENTOS GUARDADOS ================= -->
+    <section id="seccionEventosRecorrido" class="hidden max-w-[1400px] mx-auto px-4 pt-6 pb-24 border-t border-[#C5A059]/25" aria-labelledby="tituloEventosGuardados">
+      <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8 pt-10">
+        <div>
+          <p class="text-[#C5A059] uppercase tracking-[.35em] text-xs mb-3">Agenda personal</p>
+          <h2 id="tituloEventosGuardados" class="fuente-titulo text-3xl md:text-5xl uppercase tracking-wide">Eventos Guardados</h2>
+        </div>
+        <a href="../eventos/index.html" class="text-sm underline underline-offset-4 text-gray-300 hover:text-[#C5A059] transition">
+          Ver toda la agenda cultural
+        </a>
+      </div>
+      <div class="linea-dorada mb-8"></div>
+
+      <!-- Filas tipo acordeón horizontal (máximo 5 eventos por fila) -->
+      <div id="filasEventosRecorrido" class="flex flex-col gap-4"></div>
+
+      <!-- Mensaje discreto cuando hay sesión activa pero aún no hay eventos guardados -->
+      <div id="eventosRecorridoVacio" class="hidden text-center py-14 border border-[#C5A059]/25 bg-white/[0.02]">
+        <i class="bi bi-calendar-event text-3xl text-[#C5A059]"></i>
+        <p class="fuente-titulo text-xl mt-3">Aún no guardaste eventos culturales</p>
+        <p class="text-sm text-gray-400 mt-2">Explora la programación y guarda tus festivales o ferias favoritas.</p>
+        <a href="../eventos/index.html" class="btn-contorno inline-block mt-5">Explorar eventos</a>
+      </div>
+    </section>
   </main>
 
   <!-- ================= FOOTER COMPARTIDO (lo inyecta shared/layout.js) ================= -->
@@ -110,6 +135,42 @@
             <textarea name="comentario" rows="2" required placeholder="Escribe tu comentario..." class="control-explora"></textarea>
             <button type="submit" class="btn-dorado self-start">Comentar</button>
           </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL DE FICHA DETALLADA DEL EVENTO ================= -->
+  <div id="modalEvento" role="dialog" aria-modal="true" aria-labelledby="modalEventoTitulo" aria-describedby="modalEventoDescripcion" aria-hidden="true" class="text-[#1A1A1A]">
+    <div class="caja-modal">
+      <div class="grid md:grid-cols-2">
+        <!-- Columna izquierda: imagen del evento -->
+        <div class="bg-[#0F0F0F]">
+          <img id="modalEventoImagen" src="" alt="" class="w-full h-full object-cover max-h-[520px] md:max-h-none"
+               onerror="this.onerror=null;this.src=IMAGEN_RESPALDO_MUSEO;">
+        </div>
+        <!-- Columna derecha: datos curatoriales y descripción -->
+        <div class="p-6 md:p-8 relative">
+          <div class="absolute top-4 right-4 flex items-center gap-2 z-10" role="toolbar" aria-label="Acciones del evento">
+            <button id="btnModalEventoRecorrido" type="button" class="btn-modal-marcador"
+                    aria-label="Guardar evento en Mi Recorrido Cultural"
+                    title="Guardar evento en Mi Recorrido Cultural"
+                    aria-pressed="false">
+              <i class="bi bi-bookmark-plus" aria-hidden="true"></i>
+            </button>
+            <button id="btnCerrarModalEvento" type="button" aria-label="Cerrar ficha del evento" class="btn-modal-cerrar">
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+          </div>
+          <p id="modalEventoCategoria" class="text-[#9E7B36] text-xs uppercase tracking-[.25em] mb-2 pr-20"></p>
+          <h2 id="modalEventoTitulo" tabindex="-1" class="fuente-titulo text-3xl mb-4 pr-20"></h2>
+          <div class="linea-dorada mb-4"></div>
+          <dl class="text-sm grid grid-cols-3 gap-y-2 mb-5" aria-label="Datos del evento">
+            <dt class="text-[#5C5852]">Fecha / Periodo</dt><dd id="modalEventoFecha" class="col-span-2 font-medium"></dd>
+            <dt class="text-[#5C5852]">Lugar</dt><dd id="modalEventoLugar" class="col-span-2"></dd>
+            <dt class="text-[#5C5852]">Acceso</dt><dd id="modalEventoPrecio" class="col-span-2"></dd>
+          </dl>
+          <p id="modalEventoDescripcion" class="leading-relaxed text-sm"></p>
         </div>
       </div>
     </div>

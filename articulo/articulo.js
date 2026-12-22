@@ -590,15 +590,18 @@ function inicializarComentarios() {
    4. CONTADOR DEL NAVBAR (esta página no carga recorrido.js)
    ===================================================================== */
 
-/** actualizarContadorRecorrido(): cuenta los ids guardados del usuario con sesión activa (0 si no hay sesión). */
+/** actualizarContadorRecorrido(): suma artículos + eventos guardados del usuario con sesión activa (0 si no hay sesión). */
 function actualizarContadorRecorrido() {
   try {
     const sesion = JSON.parse(localStorage.getItem("sesion_raices") || "null");
     if (sesion && sesion.id) {
       const claveUsuario = "mi_recorrido_bolivia_" + sesion.id;
-      const crudo = localStorage.getItem(claveUsuario) ?? localStorage.getItem("mi_recorrido_bolivia") ?? "[]";
-      const lista = JSON.parse(crudo);
-      $("#contadorRecorrido").text(Array.isArray(lista) ? lista.length : 0);
+      const crudoArt = localStorage.getItem(claveUsuario) ?? localStorage.getItem("mi_recorrido_bolivia") ?? "[]";
+      const listaArt = JSON.parse(crudoArt);
+      const listaEv = JSON.parse(localStorage.getItem("mi_recorrido_eventos_" + sesion.id) || "[]");
+      const totalArt = Array.isArray(listaArt) ? listaArt.length : 0;
+      const totalEv = Array.isArray(listaEv) ? listaEv.length : 0;
+      $("#contadorRecorrido").text(totalArt + totalEv);
     } else {
       $("#contadorRecorrido").text(0);
     }

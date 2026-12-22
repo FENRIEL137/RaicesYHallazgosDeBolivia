@@ -95,6 +95,45 @@
   <!-- ================= FOOTER COMPARTIDO (lo inyecta shared/layout.js) ================= -->
   <div id="footer-container"></div>
 
+  <!-- ================= ALERTA FLOTANTE ================= -->
+  <div id="alertaSistema" role="alert" aria-live="assertive"></div>
+
+  <!-- ================= MODAL DE FICHA DETALLADA DEL EVENTO ================= -->
+  <div id="modalEvento" role="dialog" aria-modal="true" aria-labelledby="modalEventoTitulo" aria-describedby="modalEventoDescripcion" aria-hidden="true">
+    <div class="caja-modal text-[#1A1A1A]">
+      <div class="grid md:grid-cols-2">
+        <!-- Columna izquierda: imagen del evento -->
+        <div class="bg-[#0F0F0F]">
+          <img id="modalEventoImagen" src="" alt="" class="w-full h-full object-cover max-h-[520px] md:max-h-none"
+               onerror="this.onerror=null;this.src=IMAGEN_RESPALDO_MUSEO;">
+        </div>
+        <!-- Columna derecha: datos curatoriales y descripción -->
+        <div class="p-6 md:p-8 relative">
+          <div class="absolute top-4 right-4 flex items-center gap-2 z-10" role="toolbar" aria-label="Acciones del evento">
+            <button id="btnModalEventoRecorrido" type="button" class="btn-modal-marcador"
+                    aria-label="Guardar evento en Mi Recorrido Cultural"
+                    title="Guardar evento en Mi Recorrido Cultural"
+                    aria-pressed="false">
+              <i class="bi bi-bookmark-plus" aria-hidden="true"></i>
+            </button>
+            <button id="btnCerrarModalEvento" type="button" aria-label="Cerrar ficha del evento" class="btn-modal-cerrar">
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+          </div>
+          <p id="modalEventoCategoria" class="text-[#9E7B36] text-xs uppercase tracking-[.25em] mb-2 pr-20"></p>
+          <h2 id="modalEventoTitulo" tabindex="-1" class="fuente-titulo text-3xl mb-4 pr-20"></h2>
+          <div class="linea-dorada mb-4"></div>
+          <dl class="text-sm grid grid-cols-3 gap-y-2 mb-5" aria-label="Datos del evento">
+            <dt class="text-[#5C5852]">Fecha / Periodo</dt><dd id="modalEventoFecha" class="col-span-2 font-medium"></dd>
+            <dt class="text-[#5C5852]">Lugar</dt><dd id="modalEventoLugar" class="col-span-2"></dd>
+            <dt class="text-[#5C5852]">Acceso</dt><dd id="modalEventoPrecio" class="col-span-2"></dd>
+          </dl>
+          <p id="modalEventoDescripcion" class="text-[#1A1A1A] leading-relaxed text-sm"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts: Supabase (datos) -> auth (sesión) -> layout (navbar/footer) -> lógica de la página -->
   <script src="../js/supabase-config.js"></script>
   <script src="../login/auth.js"></script>

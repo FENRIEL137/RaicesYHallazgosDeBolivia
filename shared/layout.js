@@ -270,14 +270,17 @@ async function inicializarLayout() {
     if (typeof renderizarRecorrido === "function") {
       renderizarRecorrido();
     } else {
-      // Páginas sin recorrido.js (articulo/, eventos/): solo contamos si hay sesión activa
+      // Páginas sin recorrido.js (articulo/, eventos/): sumamos artículos + eventos si hay sesión activa
       try {
         const sesion = JSON.parse(localStorage.getItem("sesion_raices") || "null");
         if (sesion && sesion.id) {
           const claveUsuario = "mi_recorrido_bolivia_" + sesion.id;
-          const crudo = localStorage.getItem(claveUsuario) ?? localStorage.getItem("mi_recorrido_bolivia") ?? "[]";
-          const guardados = JSON.parse(crudo);
-          $("#contadorRecorrido").text(Array.isArray(guardados) ? guardados.length : 0);
+          const crudoArt = localStorage.getItem(claveUsuario) ?? localStorage.getItem("mi_recorrido_bolivia") ?? "[]";
+          const guardadosArt = JSON.parse(crudoArt);
+          const guardadosEv = JSON.parse(localStorage.getItem("mi_recorrido_eventos_" + sesion.id) || "[]");
+          const totalArt = Array.isArray(guardadosArt) ? guardadosArt.length : 0;
+          const totalEv = Array.isArray(guardadosEv) ? guardadosEv.length : 0;
+          $("#contadorRecorrido").text(totalArt + totalEv);
         } else {
           $("#contadorRecorrido").text(0);
         }

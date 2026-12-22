@@ -12,6 +12,14 @@
 // Todos los eventos publicados traídos de Supabase
 let evEventos = [];
 
+// ID del evento actualmente abierto en #modalEvento
+let evModalActualId = null;
+
+// Claves de localStorage (recorrido de eventos aislado por usuario)
+const EV_CLAVE_SESION = "sesion_raices";
+const EV_CLAVE_ARTICULOS = "mi_recorrido_bolivia";
+const EV_CLAVE_EVENTOS = "mi_recorrido_eventos";
+
 // Abreviaturas y nombres de meses en español (evitamos new Date() para no
 // tener desfases de zona horaria con fechas tipo "2027-02-06")
 const EV_MESES_CORTOS = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
@@ -74,13 +82,244 @@ document.addEventListener(
 );
 
 /* =====================================================================
+   MI RECORRIDO DE EVENTOS (localStorage por usuario + modal #modalEvento)
+   ===================================================================== */
+
+/** evLeerSesion(): devuelve el objeto usuario de "sesion_raices" o null. */
+function evLeerSesion() {
+  try {
+    const cruda = localStorage.getItem(EV_CLAVE_SESION);
+    return cruda ? JSON.parse(cruda) : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+/** evObtenerClaveEventos(): clave exclusiva del usuario ("mi_recorrido_eventos_<id>"). */
+function evObtenerClaveEventos() {
+  const sesion = evLeerSesion();
+  return sesion && sesion.id ? EV_CLAVE_EVENTOS + "_" + sesion.id : null;
+}
+
+/** evObtenerEventosGuardados(): devuelve los IDs de eventos guardados del usuario activo (o [] sin sesión). */
+function evObtenerEventosGuardados() {
+  const clave = evObtenerClaveEventos();
+  if (!clave) {
+    return [];
+  }
+  try {
+    const lista = JSON.parse(localStorage.getItem(clave) || "[]");
+    return Array.isArray(lista) ? lista : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+/** evGuardarEventosEnStorage(listaIds): persiste la lista en localStorage solo si hay sesión. */
+function evGuardarEventosEnStorage(listaIds) {
+  const clave = evObtenerClaveEventos();
+  if (!clave) {
+    return false;
+  }
+  localStorage.setItem(clave, JSON.stringify(listaIds));
+  return true;
+}
+
+/** evEstaEnRecorrido(idEvento): true si el evento está guardado para el usuario activo. */
+function evEstaEnRecorrido(idEvento) {
+  const idNum = Number(idEvento);
+  return evObtenerEventosGuardados().some(function (id) {
+    return Number(id) === idNum;
+  });
+}
+
+/** evMostrarAlerta(mensaje, esHTML): muestra notificación flotante estilo Louvre en #alertaSistema. */
+function evMostrarAlerta(mensaje, esHTML) {
+  const $alerta = $("#alertaSistema").stop(true, true);
+  if (esHTML) {
+    $alerta.html(mensaje);
+  } else {
+    $alerta.text(mensaje);
+  }
+  $alerta.fadeIn(250).delay(esHTML ? 3200 : 2400).fadeOut(400);
+}
+
+/** evMostrarAlertaRequiereSesion(): pide iniciar sesión con enlace rápido a ../login/index.html. */
+function evMostrarAlertaRequiereSesion() {
+  const html =
+    '<span>Inicia sesión para guardar eventos en tu recorrido cultural.</span>' +
+    '<a href="../login/index.html" class="underline text-[#C5A059] font-semibold ml-2 hover:text-white transition">Iniciar sesión</a>';
+  evMostrarAlerta(html, true);
+}
+
+/** evActualizarContadorTotalNavbar(): actualiza #contadorRecorrido sumando artículos + eventos del usuario. */
+function evActualizarContadorTotalNavbar() {
+  const sesion = evLeerSesion();
+  if (!sesion || !sesion.id) {
+    $("#contadorRecorrido").text(0);
+    return;
+  }
+
+  let totalArticulos = 0;
+  try {
+    const crudoArt =
+      localStorage.getItem(EV_CLAVE_ARTICULOS + "_" + sesion.id) ??
+      localStorage.getItem(EV_CLAVE_ARTICULOS) ??
+      "[]";
+    const listaArt = JSON.parse(crudoArt);
+    totalArticulos = Array.isArray(listaArt) ? listaArt.length : 0;
+  } catch (error) {
+    totalArticulos = 0;
+  }
+
+  const totalEventos = evObtenerEventosGuardados().length;
+  $("#contadorRecorrido").text(totalArticulos + totalEventos);
+}
+
+/** sincronizarBotonesEventos(): actualiza todas las tarjetas .btn-guardar-evento según localStorage. */
+function sincronizarBotonesEventos() {
+  $(".btn-guardar-evento").each(function () {
+    const $btn = $(this);
+    const idEv = Number($btn.attr("data-id"));
+    const guardado = evEstaEnRecorrido(idEv);
+
+    if (guardado) {
+      $btn
+        .addClass("guardado")
+        .attr("aria-pressed", "true")
+        .attr("title", "Quitar evento de Mi Recorrido Cultural")
+        .html('<i class="bi bi-bookmark-check-fill" aria-hidden="true"></i> Quitar');
+    } else {
+      $btn
+        .removeClass("guardado")
+        .attr("aria-pressed", "false")
+        .attr("title", "Guardar evento en Mi Recorrido Cultural")
+        .html('<i class="bi bi-bookmark-plus" aria-hidden="true"></i> Guardar');
+    }
+  });
+}
+
+/** sincronizarBotonModalEvento(idEvento, animar): actualiza #btnModalEventoRecorrido y anima pulso al guardar. */
+function sincronizarBotonModalEvento(idEvento, animar) {
+  const $btn = $("#btnModalEventoRecorrido");
+  if ($btn.length === 0) {
+    return;
+  }
+
+  const guardado = evEstaEnRecorrido(idEvento);
+  if (guardado) {
+    $btn
+      .addClass("guardado")
+      .attr("aria-pressed", "true")
+      .attr("title", "Quitar evento de Mi Recorrido Cultural")
+      .attr("aria-label", "Quitar evento de Mi Recorrido Cultural")
+      .html('<i class="bi bi-bookmark-check-fill" aria-hidden="true"></i>');
+
+    if (animar) {
+      $btn.removeClass("animar-pulso");
+      void $btn[0].offsetWidth;
+      $btn.addClass("animar-pulso");
+      setTimeout(function () {
+        $btn.removeClass("animar-pulso");
+      }, 460);
+    }
+  } else {
+    $btn
+      .removeClass("guardado animar-pulso")
+      .attr("aria-pressed", "false")
+      .attr("title", "Guardar evento en Mi Recorrido Cultural")
+      .attr("aria-label", "Guardar evento en Mi Recorrido Cultural")
+      .html('<i class="bi bi-bookmark-plus" aria-hidden="true"></i>');
+  }
+}
+
+/** alternarEventoRecorrido(idEvento): guarda o quita el evento (solo con sesión activa). */
+function alternarEventoRecorrido(idEvento) {
+  if (!evLeerSesion()) {
+    evMostrarAlertaRequiereSesion();
+    return false;
+  }
+
+  const idNum = Number(idEvento);
+  const lista = evObtenerEventosGuardados();
+  const evento = evEventos.find(function (e) { return Number(e.id) === idNum; });
+  const yaExiste = lista.some(function (id) { return Number(id) === idNum; });
+
+  if (yaExiste) {
+    const nueva = lista.filter(function (id) { return Number(id) !== idNum; });
+    evGuardarEventosEnStorage(nueva);
+    evActualizarContadorTotalNavbar();
+    sincronizarBotonesEventos();
+    if (evModalActualId === idNum) {
+      sincronizarBotonModalEvento(idNum, false);
+    }
+    evMostrarAlerta("Evento retirado de tu Recorrido Cultural.");
+    return false;
+  }
+
+  lista.push(idNum);
+  evGuardarEventosEnStorage(lista);
+  evActualizarContadorTotalNavbar();
+  sincronizarBotonesEventos();
+  if (evModalActualId === idNum) {
+    sincronizarBotonModalEvento(idNum, false);
+  }
+  evMostrarAlerta(
+    evento ? "«" + evento.titulo + "» añadido a Mi Recorrido Cultural." : "Evento añadido a Mi Recorrido Cultural."
+  );
+  return true;
+}
+
+/** abrirModalEvento(idEvento): rellena #modalEvento y lo muestra con jQuery .fadeIn(250). */
+function abrirModalEvento(idEvento) {
+  const idNum = Number(idEvento);
+  const evento = evEventos.find(function (e) { return Number(e.id) === idNum; });
+  if (!evento) {
+    return;
+  }
+
+  evModalActualId = idNum;
+
+  $("#modalEventoImagen")
+    .attr("src", evento.imagen_url || IMAGEN_RESPALDO_MUSEO)
+    .attr("alt", evento.titulo);
+  $("#modalEventoCategoria").text(evento.categoria_evento);
+  $("#modalEventoTitulo").text(evento.titulo);
+  $("#modalEventoFecha").text(evTextoFecha(evento));
+  $("#modalEventoLugar").text(evento.lugar + " · " + evento.departamento);
+  $("#modalEventoPrecio").text(evento.precio_entrada);
+  $("#modalEventoDescripcion").text(evento.descripcion);
+
+  sincronizarBotonModalEvento(idNum, false);
+
+  $("#modalEvento")
+    .attr("aria-hidden", "false")
+    .addClass("abierto")
+    .css("display", "flex")
+    .hide()
+    .fadeIn(250);
+}
+
+/** cerrarModalEvento(): oculta #modalEvento suavemente con jQuery .fadeOut(). */
+function cerrarModalEvento() {
+  const $modal = $("#modalEvento");
+  if (!$modal.is(":visible")) {
+    return;
+  }
+  $modal.fadeOut(200, function () {
+    $(this).removeClass("abierto").attr("aria-hidden", "true");
+  });
+  evModalActualId = null;
+}
+
+/* =====================================================================
    RENDERIZADO
    ===================================================================== */
 
 /**
  * renderizarEventos(lista)
  * Dibuja la cartelera: cada tarjeta muestra imagen, fecha en dorado, categoría,
- * título, lugar, precio de entrada y descripción.
+ * título, lugar, precio de entrada, descripción y botón Guardar / Quitar.
  */
 function renderizarEventos(lista) {
   const $grilla = $("#listaEventos");
@@ -98,8 +337,14 @@ function renderizarEventos(lista) {
   let html = "";
   lista.forEach(function (ev) {
     const mes = EV_MESES_CORTOS[evPartesFecha(ev.fecha_inicio).mes];
+    const guardado = evEstaEnRecorrido(ev.id);
+    const claseGuardado = guardado ? " guardado" : "";
+    const iconoGuardado = guardado ? "bi-bookmark-check-fill" : "bi-bookmark-plus";
+    const textoGuardado = guardado ? "Quitar" : "Guardar";
+    const tituloGuardado = guardado ? "Quitar evento de Mi Recorrido Cultural" : "Guardar evento en Mi Recorrido Cultural";
+
     html +=
-      '<article class="evento-tarjeta">' +
+      '<article class="evento-tarjeta" data-id="' + ev.id + '" tabindex="0" aria-label="Ver detalles de ' + evEscaparHTML(ev.titulo) + '">' +
         '<div class="evento-tarjeta__marco">' +
           '<img class="evento-tarjeta__img" src="' + evEscaparHTML(ev.imagen_url) + '" alt="' + evEscaparHTML(ev.titulo) + '" loading="lazy" onerror="this.onerror=null;this.src=IMAGEN_RESPALDO_MUSEO;">' +
           // Sello de fecha destacado en dorado
@@ -117,6 +362,11 @@ function renderizarEventos(lista) {
             '<li><i class="bi bi-geo-alt"></i><span>' + evEscaparHTML(ev.lugar) + " &middot; " + evEscaparHTML(ev.departamento) + "</span></li>" +
             '<li><i class="bi bi-ticket-perforated"></i><span>' + evEscaparHTML(ev.precio_entrada) + "</span></li>" +
           "</ul>" +
+          '<div class="evento-tarjeta__acciones">' +
+            '<button type="button" class="btn-guardar-evento' + claseGuardado + ' btn-contorno !text-[#1A1A1A] !border-[#1A1A1A] hover:!bg-[#0F0F0F] hover:!text-[#C5A059]" data-id="' + ev.id + '" title="' + tituloGuardado + '" aria-pressed="' + (guardado ? "true" : "false") + '">' +
+              '<i class="bi ' + iconoGuardado + '" aria-hidden="true"></i> ' + textoGuardado +
+            "</button>" +
+          "</div>" +
         "</div>" +
       "</article>";
   });
@@ -324,6 +574,83 @@ async function inicializarEventos() {
     }
     filtrarEventos();
   });
+
+  // Delegación nativa en la cartelera: botón Guardar/Quitar o abrir #modalEvento
+  const listaEventosEl = document.getElementById("listaEventos");
+  if (listaEventosEl) {
+    listaEventosEl.addEventListener("click", function (event) {
+      const btnGuardar = event.target.closest(".btn-guardar-evento");
+      if (btnGuardar) {
+        event.stopPropagation();
+        alternarEventoRecorrido(btnGuardar.dataset.id);
+        return;
+      }
+
+      const tarjeta = event.target.closest(".evento-tarjeta");
+      if (tarjeta && tarjeta.dataset.id) {
+        abrirModalEvento(tarjeta.dataset.id);
+      }
+    });
+
+    listaEventosEl.addEventListener("keydown", function (event) {
+      if (event.target.closest(".btn-guardar-evento")) {
+        return;
+      }
+      if (event.key === "Enter" || event.key === " ") {
+        const tarjeta = event.target.closest(".evento-tarjeta");
+        if (tarjeta && tarjeta.dataset.id) {
+          event.preventDefault();
+          abrirModalEvento(tarjeta.dataset.id);
+        }
+      }
+    });
+  }
+
+  // Controles de #modalEvento: marcador, cierre X, clic fuera y tecla Escape
+  const modalEvento = document.getElementById("modalEvento");
+  const btnModalEvRec = document.getElementById("btnModalEventoRecorrido");
+  const btnCerrarEv = document.getElementById("btnCerrarModalEvento");
+
+  if (btnModalEvRec) {
+    btnModalEvRec.addEventListener("click", function () {
+      if (evModalActualId === null) {
+        return;
+      }
+      const quedoGuardado = alternarEventoRecorrido(evModalActualId);
+      sincronizarBotonModalEvento(evModalActualId, quedoGuardado);
+    });
+  }
+  if (btnCerrarEv) {
+    btnCerrarEv.addEventListener("click", cerrarModalEvento);
+  }
+  if (modalEvento) {
+    modalEvento.addEventListener("click", function (event) {
+      if (event.target === modalEvento) {
+        cerrarModalEvento();
+      }
+    });
+  }
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      cerrarModalEvento();
+    }
+  });
+
+  // Al cerrar sesión desde el navbar, devolvemos botones a "GUARDAR" y contador a 0
+  document.addEventListener("click", function (event) {
+    if (event.target.closest("#btnCerrarSesion")) {
+      setTimeout(function () {
+        sincronizarBotonesEventos();
+        if (evModalActualId !== null) {
+          sincronizarBotonModalEvento(evModalActualId, false);
+        }
+        evActualizarContadorTotalNavbar();
+      }, 0);
+    }
+  });
+
+  // Sincronizamos el contador total cuando layout.js termine de inyectar el navbar
+  document.addEventListener("layout:listo", evActualizarContadorTotalNavbar);
 
   // Mostramos esqueleto de carga estilo Louvre mientras consultamos Supabase
   mostrarEsqueletoEventos();

@@ -1325,3 +1325,67 @@ body.vista-movil .btn-filtros-movil { display: inline-flex; }
   /* En móvil la caja del modal ocupa toda la pantalla: sin sombra ni desplazamiento */
   #modalFicha.abierto .caja-modal { box-shadow: none; }
 }
+
+
+/* =====================================================================
+   INTEGRACIÓN EVENTOS <-> MI RECORRIDO CULTURAL (#modalEvento y botones)
+   ===================================================================== */
+
+/* Modal de ficha del evento: misma estética dividida que #modalFicha */
+#modalEvento {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(0, 0, 0, .75);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+#modalEvento.abierto {
+  display: flex;
+}
+#modalEvento .caja-modal {
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  max-width: 1000px;
+  width: 100%;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+/* Tarjetas de eventos interactivas y pie de acción Guardar / Quitar */
+.evento-tarjeta {
+  cursor: pointer;
+}
+.evento-tarjeta__acciones {
+  margin-top: 1.15rem;
+  padding-top: .9rem;
+  border-top: 1px solid var(--borde);
+  display: flex;
+  justify-content: flex-end;
+}
+.btn-guardar-evento {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
+}
+.btn-guardar-evento.guardado {
+  background-color: var(--dorado) !important;
+  border-color: var(--dorado) !important;
+  color: var(--negro-museo) !important;
+  font-weight: 600;
+}
+.btn-guardar-evento.guardado:hover {
+  background-color: var(--negro-museo) !important;
+  border-color: var(--negro-museo) !important;
+  color: var(--dorado) !important;
+}
+
+@media (max-width: 639px) {
+  #modalEvento { padding: 0; align-items: stretch; }
+  #modalEvento .caja-modal { max-height: 100vh; height: 100%; border: 0; }
+}

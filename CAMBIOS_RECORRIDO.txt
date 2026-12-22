@@ -816,3 +816,53 @@ Rama: sprint3-nils -> main
      en archivos `.html` y `.js`; `.env.local` ignorado por `.gitignore`; sintaxis
      de todos los scripts validada con `node --check`.
    - Estado: PROYECTO SPRINT 3 CERRADO Y FUSIONADO EN `main`.
+
+
+=====================================================================
+INTEGRACIÓN DE EVENTOS CON "MI RECORRIDO CULTURAL" Y MODAL #modalEvento
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+
+ARCHIVOS MODIFICADOS
+- eventos/index.html, eventos/eventos.js
+- recorrido/index.html, recorrido/recorrido.js
+- shared/layout.js, articulo/articulo.js, css/estilos.css
+
+1) Tarjetas de Eventos (`eventos/index.html` y `eventos/eventos.js`)
+   - Botón `.btn-guardar-evento` al pie de cada tarjeta con el mismo diseño
+     Louvre que el catálogo (`bi-bookmark-plus` + "GUARDAR" / `.guardado`
+     dorado + `bi-bookmark-check-fill` + "QUITAR").
+   - Requiere sesión activa (`sesion_raices`): sin sesión no guarda nada y
+     muestra la alerta en `#alertaSistema` con enlace a `../login/index.html`.
+   - Persiste los IDs de eventos en `localStorage` separados por usuario bajo
+     la clave `mi_recorrido_eventos_<user_id>`.
+   - El clic en el botón usa `event.stopPropagation()` para no abrir el modal.
+
+2) Modal de ficha detallada del evento (`#modalEvento` en `eventos/index.html`,
+   `recorrido/index.html`, `eventos/eventos.js`, `recorrido/recorrido.js`, `css/estilos.css`)
+   - Misma estructura dividida que `#modalFicha`: imagen a la izquierda con
+     `object-fit: cover` + `onerror`, y a la derecha categoría dorada, título
+     Playfair Display, datos curatoriales (Fecha/Periodo, Lugar y Departamento,
+     Acceso/Precio) y descripción completa.
+   - Botón marcador `#btnModalEventoRecorrido` junto al cierre `×` con
+     animación de pulso (`.animar-pulso`), sincronizado con tarjetas y navbar.
+   - Cierre por botón `×`, clic fuera del cuadro o tecla `Escape`.
+
+3) Apartado separado "EVENTOS GUARDADOS" en `recorrido/index.html` (`recorrido/recorrido.js`)
+   - Sección `#seccionEventosRecorrido` debajo de los artículos guardados con
+     su encabezado editorial, contenedor `#filasEventosRecorrido` y aviso vacío
+     discreto `#eventosRecorridoVacio`.
+   - Sin sesión iniciada se oculta completamente dejando visible únicamente
+     `#recorridoSinSesion`.
+   - Con sesión iniciada renderiza filas tipo acordeón horizontal (`.fila-agenda`
+     / `.tarjeta-agenda`, máx. 5 por fila) mostrando únicamente categoría, título
+     y fecha · departamento, con botón marcador `.tarjeta-agenda__quitar-evento`
+     visible al expandir + animación de salida `.tarjeta-agenda--saliendo`.
+   - Hacer clic en una tarjeta de evento abre `#modalEvento`.
+   - `#btnVaciarRecorrido` vacía tanto artículos como eventos del usuario activo.
+
+4) Contador combinado global (`#contadorRecorrido`)
+   - Actualizado en `recorrido/recorrido.js`, `eventos/eventos.js`,
+     `shared/layout.js` y `articulo/articulo.js` para sumar siempre
+     artículos guardados + eventos guardados del usuario con sesión activa
+     (y `0` al cerrar sesión).
