@@ -35,7 +35,10 @@
           <span class="nav-rapido__texto">Mi Recorrido</span>
           <span id="contadorRecorrido" class="navbar-louvre__contador">0</span>
         </a>
-        <!-- Zona de sesión: la rellena login/auth.js (verificarSesionUI) -->
+        <!-- Zona de sesión: la rellena login/auth.js (verificarSesionUI).
+             Sin sesión: enlace "Ingresar" (bi-person). Con sesión: botón desplegable "Cuenta"
+             (#btnMenuCuenta) con tarjeta flotante #tarjetaMenuCuenta ("Mi cuenta", "Gestionar usuarios"
+             solo para rol administrador, y "Cerrar sesión"). -->
         <div id="zonaSesionUsuario" class="navbar-louvre__sesion">
           <a data-href="login/index.html" class="nav-rapido"><i class="bi bi-person"></i> <span class="nav-rapido__texto">Ingresar</span></a>
         </div>

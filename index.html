@@ -51,8 +51,16 @@
     <!-- ================= BARRA DE EXPLORACIÓN ================= -->
     <section id="exploracion" class="bg-[#FAF8F5] border-b border-[#E5E0D8]" role="search" aria-labelledby="tituloExploracion">
       <div class="max-w-7xl mx-auto px-4 py-10">
-        <h2 id="tituloExploracion" class="fuente-titulo text-3xl mb-1">Explorar la colección</h2>
-        <p id="ayudaExploracion" class="text-[#5C5852] text-sm mb-6">Busca y combina filtros para encontrar una pieza.</p>
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+          <div>
+            <h2 id="tituloExploracion" class="fuente-titulo text-3xl mb-1">Explorar la colección</h2>
+            <p id="ayudaExploracion" class="text-[#5C5852] text-sm">Busca y combina filtros para encontrar una pieza.</p>
+          </div>
+          <!-- Solo administradores (clase .solo-admin: visible únicamente con body.es-admin) -->
+          <button id="btnNuevoArticulo" type="button" class="solo-admin btn-dorado btn-admin-nuevo" aria-label="Crear un nuevo artículo">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo artículo
+          </button>
+        </div>
 
         <!-- Botón para plegar/desplegar los filtros en móvil (lo controla js/ui-responsivo.js) -->
         <button id="btnAlternarFiltros" type="button" class="btn-contorno btn-filtros-movil"
@@ -166,6 +174,10 @@
         <div class="p-6 md:p-8 relative">
           <!-- Acciones superiores derechas: marcador de Mi Recorrido y cierre -->
           <div class="absolute top-4 right-4 flex items-center gap-2 z-10" role="toolbar" aria-label="Acciones de la ficha">
+            <!-- Solo administradores -->
+            <button id="btnModalEditarArticulo" type="button" class="solo-admin btn-modal-marcador" aria-label="Editar artículo" title="Editar artículo">
+              <i class="bi bi-pencil-square" aria-hidden="true"></i>
+            </button>
             <button id="btnModalRecorrido" type="button" class="btn-modal-marcador"
                     aria-label="Guardar en Mi Recorrido Cultural"
                     title="Guardar en Mi Recorrido Cultural"
@@ -200,6 +212,70 @@
           </form>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL DE FORMULARIO: CREAR / EDITAR ARTÍCULO (solo administradores) ================= -->
+  <div id="modalFormArticulo" class="modal-admin" role="dialog" aria-modal="true" aria-labelledby="tituloFormArticulo" aria-hidden="true">
+    <div class="caja-modal-admin">
+      <button id="btnCerrarFormArticulo" type="button" class="btn-modal-cerrar modal-admin__cerrar" aria-label="Cerrar formulario"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      <p class="modal-pagina__kicker">Gestión de la colección</p>
+      <h2 id="tituloFormArticulo" class="modal-pagina__titulo">Nuevo artículo</h2>
+      <div class="linea-dorada my-5"></div>
+
+      <form id="formArticulo" class="form-admin" novalidate>
+        <div class="form-admin__campo form-admin__campo--ancho">
+          <label for="arTitulo" class="login-etiqueta">Título *</label>
+          <input id="arTitulo" type="text" class="control-explora" maxlength="150" required>
+        </div>
+        <div class="form-admin__campo form-admin__campo--ancho">
+          <label for="arSlug" class="login-etiqueta">Slug (se genera desde el título si queda vacío)</label>
+          <input id="arSlug" type="text" class="control-explora" maxlength="100" placeholder="puerta-del-sol-de-tiwanaku">
+        </div>
+        <div class="form-admin__campo">
+          <label for="arCategoria" class="login-etiqueta">Sala / categoría *</label>
+          <select id="arCategoria" class="control-explora" required><option value="">Cargando...</option></select>
+        </div>
+        <div class="form-admin__campo">
+          <label for="arAutor" class="login-etiqueta">Autor *</label>
+          <select id="arAutor" class="control-explora" required><option value="">Cargando...</option></select>
+        </div>
+        <div class="form-admin__campo">
+          <label for="arDepartamento" class="login-etiqueta">Departamento *</label>
+          <input id="arDepartamento" type="text" class="control-explora" list="listaDepartamentosArticulo" maxlength="50" required>
+          <datalist id="listaDepartamentosArticulo"></datalist>
+        </div>
+        <div class="form-admin__campo">
+          <label for="arEpoca" class="login-etiqueta">Época</label>
+          <input id="arEpoca" type="text" class="control-explora" maxlength="100">
+        </div>
+        <div class="form-admin__campo form-admin__campo--ancho">
+          <label for="arSala" class="login-etiqueta">Ubicación en sala (opcional)</label>
+          <input id="arSala" type="text" class="control-explora" maxlength="100" placeholder="Sala 1 · Piedra tallada">
+        </div>
+        <div class="form-admin__campo form-admin__campo--ancho">
+          <label for="arImagen" class="login-etiqueta">URL de la imagen principal *</label>
+          <input id="arImagen" type="url" class="control-explora" placeholder="https://..." required>
+          <img id="arImagenPrevia" class="form-admin__previa hidden" alt="Vista previa de la imagen del artículo">
+        </div>
+        <div class="form-admin__campo form-admin__campo--ancho">
+          <label for="arResumen" class="login-etiqueta">Resumen *</label>
+          <textarea id="arResumen" rows="2" class="control-explora" required></textarea>
+        </div>
+        <div class="form-admin__campo form-admin__campo--ancho">
+          <label for="arContenido" class="login-etiqueta">Contenido *</label>
+          <textarea id="arContenido" rows="6" class="control-explora" required></textarea>
+        </div>
+
+        <p id="mensajeFormArticulo" class="form-admin__mensaje form-admin__campo--ancho" role="alert" aria-live="assertive"></p>
+
+        <div class="form-admin__acciones form-admin__campo--ancho">
+          <button id="btnDesactivarArticulo" type="button" class="form-admin__desactivar hidden">Desactivar</button>
+          <span class="flex-1"></span>
+          <button id="btnCancelarFormArticulo" type="button" class="btn-contorno form-admin__cancelar">Cancelar</button>
+          <button id="btnGuardarArticulo" type="submit" class="btn-dorado">Guardar artículo</button>
+        </div>
+      </form>
     </div>
   </div>
 

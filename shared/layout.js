@@ -13,7 +13,7 @@
         cuando auth.js y recorrido.js corrieron su DOMContentLoaded).
 
    Soporta páginas en la raíz (index.html) y en subcarpetas
-   (articulo/, eventos/, recorrido/, login/) de dos maneras:
+   (articulo/, eventos/, recorrido/, login/, registro/, cuenta/) de dos maneras:
      - Manual:      <body data-base-path="../">
      - Automática:  se deduce de la URL de este mismo script (shared/layout.js)
    ===================================================================== */
@@ -69,6 +69,8 @@ function marcarEnlaceActivo() {
     seccion = "eventos";
   } else if (ruta.indexOf("/recorrido/") !== -1) {
     seccion = "recorrido";
+  } else if (ruta.indexOf("/cuenta/") !== -1 || ruta.indexOf("/registro/") !== -1 || ruta.indexOf("/usuarios/") !== -1) {
+    seccion = ""; // cuenta, registro y gestión de usuarios no pertenecen a ninguna sección del menú
   } else if (ruta.indexOf("/login/") !== -1) {
     seccion = ""; // el login no pertenece a ninguna sección del menú
   } else if (ruta.indexOf("/articulo/") !== -1) {
@@ -257,6 +259,11 @@ async function inicializarLayout() {
   // Aseguramos el modal editorial reutilizable para las páginas informativas del footer
   inyectarModalPaginaInformativa();
   vincularRespaldoModalPaginas();
+
+  // Modal global de suspensión de cuenta (lo gestiona login/auth.js)
+  if (typeof inyectarModalSuspenderCuenta === "function") {
+    inyectarModalSuspenderCuenta();
+  }
 
   if (resultados[0]) {
     // Resaltamos el enlace activo y lo actualizamos si cambia el hash (#exploracion)

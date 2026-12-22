@@ -338,6 +338,9 @@ function abrirModalFicha(idPieza) {
   // Sincronizamos el botón marcador del modal según si la pieza ya está guardada
   sincronizarBotonModal(pieza.id, false);
 
+  // Sincronizamos el ID en el botón de edición de administrador (si existe en el modal)
+  $("#btnModalEditarArticulo").attr("data-id", pieza.id);
+
   // Renderizamos los comentarios aprobados de esta pieza
   renderizarComentarios(pieza.id);
 
@@ -1630,6 +1633,11 @@ document.addEventListener("DOMContentLoaded", function () {
     inicializarHoverCuratorial();
 
     galeria.addEventListener("click", function (event) {
+      // A0) Si el clic ocurrió en .btn-editar-articulo (solo admin), no abrimos #modalFicha
+      if (event.target.closest(".btn-editar-articulo")) {
+        return;
+      }
+
       // A) Si el clic ocurrió dentro de .btn-agregar-recorrido, alternamos Guardar/Quitar sin abrir el modal
       const btnAgregar = event.target.closest(".btn-agregar-recorrido");
       if (btnAgregar) {

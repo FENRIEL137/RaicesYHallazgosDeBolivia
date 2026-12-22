@@ -866,3 +866,233 @@ ARCHIVOS MODIFICADOS
      `shared/layout.js` y `articulo/articulo.js` para sumar siempre
      artículos guardados + eventos guardados del usuario con sesión activa
      (y `0` al cerrar sesión).
+
+
+=====================================================================
+CUENTAS DE USUARIO — Registro, menú de cuenta, ficha y suspensión
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+
+OBJETIVO
+Permitir que nuevos visitantes creen su cuenta, consulten la información de la
+misma desde un menú desplegable del navbar y puedan suspenderla.
+
+1) Nuevas carpetas (una por vista, con su index.html y su .js)
+   - registro/index.html + registro/registro.js: diseño dividido (foto de la
+     Puerta del Sol a la izquierda, #formRegistro sobre marfil a la derecha) con
+     botones mostrar/ocultar (bi-eye / bi-eye-slash) en ambas contraseñas.
+     Valida campos vacíos, formato de correo, mínimo 6 caracteres y que las dos
+     contraseñas coincidan (reglas reutilizadas de login/auth.js). Consulta
+     users: el nombre no puede estar en uso por otra cuenta con activo = true y
+     el correo no puede existir. Inserta rol "usuario" / activo true (+ fila en
+     user_preferences), muestra el éxito en #mensajeRegistro y redirige a
+     ../login/index.html a los 1.5 s.
+   - cuenta/index.html + cuenta/cuenta.js: ficha curatorial con nombre, correo,
+     fecha de creación (en español), artículos y eventos guardados
+     (localStorage) y total de comentarios (Supabase). Sin sesión muestra un aviso
+     con enlace al login. Incluye "Suspender cuenta" y enlace a ../recorrido/.
+
+2) login/index.html: enlace discreto "¿No tienes cuenta? Crear cuenta" encima del
+   botón INGRESAR (hacia ../registro/index.html).
+
+3) login/auth.js (MODIFICADO)
+   - verificarSesionUI(): con sesión, #zonaSesionUsuario muestra solo el ícono
+     bi-person-circle dorado; al hacer clic se despliega (.fadeToggle()) la tarjeta
+     con nombre, correo, insignia de rol, "Información de la cuenta"
+     (basePath + cuenta/index.html), "Suspender cuenta" y "Cerrar sesión". Se cierra
+     al hacer clic fuera o con Escape.
+   - cerrarSesionUsuario(): ahora redirige a index.html con la ruta base.
+   - Modal global #modalSuspenderCuenta con segunda confirmación (perderá el acceso
+     y los datos asociados). "Confirmar suspensión" → activo = false en Supabase,
+     borra mi_recorrido_bolivia_<id>, mi_recorrido_eventos_<id>, notas,
+     preferencias locales y sesion_raices, avisa y redirige a index.html.
+   - Reglas compartidas: esCorreoValidoAuth(), esPasswordValidaAuth(), escaparHtmlAuth().
+
+4) shared/layout.js: inyecta el modal de suspensión y reconoce /cuenta/ y
+   /registro/ en marcarEnlaceActivo(). shared/navbar.html: comentario actualizado.
+
+5) js/supabase-config.js: supabaseActualizar, obtenerUsuarioPorIdSupabase,
+   contarComentariosUsuarioSupabase, registrarUsuarioSupabase y
+   suspenderUsuarioSupabase.
+
+6) css/estilos.css (bloque añadido al final): .login-enlace-registro, .menu-cuenta*,
+   .modal-suspender*, .cuenta-*. Paleta Louvre, bordes rectos, Playfair Display.
+
+7) Supabase (Management API con .env.local, sin exponerlo)
+   - Política registro_publico_users: INSERT para anon solo con rol = 'usuario' y
+     activo = true (nadie puede registrarse como administrador).
+   - Política suspension_publica_users: UPDATE para anon solo si el resultado es
+     activo = false (permite suspender, no reactivar ni cambiar el rol).
+   - GRANT INSERT/UPDATE en users y USAGE en users_id_seq para anon.
+   - Prueba con clave anon: alta correcta, nombre libre tras suspender, alta de
+     administrador y reactivación bloqueadas (HTTP 401). Fila de prueba eliminada.
+
+NOTAS
+   - RLS solo expone comentarios aprobados, por lo que el total de comentarios
+     de la ficha cuenta únicamente los aprobados.
+   - Rutas verificadas con data-base-path desde index.html, articulo/, eventos/,
+     recorrido/, login/, registro/ y cuenta/. .env.local sigue fuera de Git.
+
+
+=====================================================================
+CORRECCIÓN Y MEJORA — Botón de sesión "INGRESAR" / "CUENTA" en el navbar
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+
+CAUSA DETECTADA
+- En `login/auth.js`, `verificarSesionUI()` había quedado sin la inyección HTML
+  de `#zonaSesionUsuario` para usuarios autenticados (y sin las funciones
+  auxiliares de menú/suspensión), por lo que el navbar conservaba el enlace
+  estático "INGRESAR" de `shared/navbar.html` incluso con sesión activa.
+
+CAMBIOS REALIZADOS
+1) `login/auth.js` (MODIFICADO)
+   - `verificarSesionUI()` ahora es la única fuente de verdad para
+     `#zonaSesionUsuario` (invocada por `shared/layout.js` al inyectar el navbar):
+     * Sin sesión: enlace `.nav-rapido` con `bi-person` y texto "INGRESAR"
+       apuntando a `<basePath>login/index.html`.
+     * Con sesión: botón desplegable `#btnMenuCuenta` (`.nav-rapido.menu-cuenta__trigger`)
+       con `bi-person`, texto "CUENTA" y flecha `bi-chevron-down` que rota al abrir.
+   - Tarjeta flotante `#tarjetaMenuCuenta` alineada al borde derecho con dos opciones:
+     * "Mi cuenta" (`bi-person-gear`, acento dorado/ámbar Louvre) -> `<basePath>cuenta/index.html`.
+     * "Cerrar sesión" (`bi-box-arrow-right`, acento rojo editorial `#C0392B`) ->
+       elimina `sesion_raices`, actualiza `#contadorRecorrido` a `0` y redirige a
+       `<basePath>index.html`.
+   - Restauradas e integradas las funciones de menú (`.fadeToggle()`, cierre por
+     clic fuera o tecla `Escape`), validación compartida (`esCorreoValidoAuth`,
+     `esPasswordValidaAuth`, `escaparHtmlAuth`) y modal global de suspensión
+     (`#modalSuspenderCuenta`) mediante eventos delegados en `document`.
+
+2) `shared/navbar.html` y `css/estilos.css` (MODIFICADOS)
+   - Comentario actualizado en `shared/navbar.html` sobre `#zonaSesionUsuario`.
+   - Estilos Louvre (bordes rectos, animación `opacity` + `translateY`, rotación de
+     `bi-chevron-down`, acentos dorado/ámbar y rojo editorial `#C0392B`) para
+     `.menu-cuenta__trigger`, `.menu-cuenta__flecha`, `.menu-cuenta__tarjeta`,
+     `.menu-cuenta__opcion--cuenta` y `.menu-cuenta__opcion--salir`.
+
+VERIFICACIÓN
+- `node --check` sin errores en `login/auth.js`, `shared/layout.js`,
+  `registro/registro.js` y `cuenta/cuenta.js`.
+- Verificado que las 5 vistas con navbar (`index.html`, `articulo/`, `eventos/`,
+  `recorrido/`, `cuenta/`) cargan `login/auth.js` antes de `shared/layout.js`
+  sin sobrescribir `#zonaSesionUsuario`.
+
+
+=====================================================================
+MEJORA VISUAL — Encabezado editorial en filtros de eventos/index.html
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+
+CAMBIOS REALIZADOS
+- `eventos/index.html` (MODIFICADO):
+  * Se agregó dentro de la sección de filtros (`#exploracionEventos`, fondo
+    marfil `#FAF8F5` con contenedor `max-w-7xl mx-auto px-4 py-10`) el
+    encabezado editorial `<h2>` ("Explorar la agenda cultural", `fuente-titulo
+    text-3xl text-[#1A1A1A] mb-1`) y su subtítulo `<p>` ("Filtra y ordena la
+    programación para descubrir los próximos eventos en Bolivia.",
+    `text-[#5C5852] text-sm mb-6`), replicando el estilo, espaciado y
+    alineación de `#exploracion` en `index.html`.
+  * Se mantuvo intacta la lógica de `eventos/eventos.js` y todos los filtros.
+
+
+=====================================================================
+GESTIÓN ADMINISTRATIVA DE EVENTOS Y ARTÍCULOS (CRUD exclusivo admin)
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+
+OBJETIVO
+Permitir a usuarios con sesión activa y rol `administrador` crear, editar y
+desactivar/reactivar Eventos (`events`) y Artículos (`articles` + `article_images`)
+directamente desde la interfaz web, manteniendo ocultos estos controles y los
+registros con `publicado = false` para visitantes y usuarios estándar.
+
+1) Control por rol y Supabase RLS
+   - `login/auth.js`: nuevos helpers `esAdminActivo()` y `actualizarVisibilidadAdmin()`
+     (controla la clase `body.es-admin` para mostrar `.solo-admin` únicamente a
+     administradores). Al cerrar sesión (`cerrarSesionUsuario()`), quita
+     `body.es-admin` de inmediato y emite el evento `sesion:cerrada`.
+   - Supabase (Management API con `.env.local`, fuera de Git): políticas RLS
+     `SELECT` / `INSERT` / `UPDATE` + `GRANT` en `events`, `articles` y
+     `article_images` para `anon` y `authenticated`.
+   - `js/supabase-config.js`: `obtenerEventosSupabase(incluirOcultos)` y
+     `obtenerArticulosSupabase(incluirOcultos)` filtran `publicado=eq.true` por
+     defecto (visitantes/usuarios) y devuelven también `publicado=false` solo si
+     `esAdminActivo()` es `true`. Nuevos helpers: `generarSlugAdmin`,
+     `esUrlImagenValidaAdmin`, `esErrorDuplicadoSupabase`, `guardarEventoSupabase`,
+     `cambiarPublicadoEventoSupabase`, `guardarArticuloSupabase` y
+     `cambiarPublicadoArticuloSupabase`.
+
+2) Gestión de Eventos (`eventos/index.html` y `eventos/eventos.js`)
+   - Botón "+ Nuevo evento" (`#btnNuevoEvento`, `.solo-admin`) en la esquina
+     superior derecha de "Explorar la agenda cultural".
+   - Botón "Editar" (`.btn-editar-evento`, `bi-pencil-square`, `stopPropagation`)
+     junto a "GUARDAR" / "QUITAR" en cada tarjeta, y `#btnModalEventoEditar` en
+     `#modalEvento`.
+   - Insignia `.insignia-oculto` ("OCULTO") en tarjetas desactivadas (solo admin).
+   - Modal reutilizable `#modalFormEvento` (crear/editar con autogeneración de
+     slug, vista previa de imagen, validaciones, "Guardar evento" y botón
+     "Desactivar" / "Reactivar" con confirmación breve). Recarga la cartelera
+     al instante y ante `sesion:cerrada`.
+
+3) Gestión de Artículos (`index.html`, `js/catalogo.js` y `recorrido/recorrido.js`)
+   - Botón "+ Nuevo artículo" (`#btnNuevoArticulo`, `.solo-admin`) en la esquina
+     superior derecha de "Explorar la colección".
+   - Botón "Editar" (`.btn-editar-articulo`, `bi-pencil-square`, `stopPropagation`)
+     junto a "GUARDAR" / "QUITAR" en cada tarjeta, y `#btnModalEditarArticulo` en
+     `#modalFicha` (ID sincronizado desde `abrirModalFicha()` en `recorrido/recorrido.js`).
+   - Insignia `.insignia-oculto` ("OCULTO") en tarjetas desactivadas (solo admin).
+   - Modal reutilizable `#modalFormArticulo` con selectores dinámicos de
+     `categories` y `users`, imagen principal en `article_images` (`es_principal: true`),
+     slug autogenerado, vista previa, "Guardar artículo" y "Desactivar" / "Reactivar".
+     Recarga la colección al instante y ante `sesion:cerrada`.
+
+4) Estilos y verificación (`css/estilos.css`)
+   - Reglas Louvre con bordes rectos para `.solo-admin`, `.btn-admin-nuevo`,
+     `.btn-editar-evento`, `.btn-editar-articulo`, `.insignia-oculto`,
+     `.modal-admin`, `.caja-modal-admin` y `.form-admin*`.
+   - Validación con `node --check` en todos los `.js` modificados y `.env.local`
+     verificado fuera de Git.
+
+
+=====================================================================
+GESTIÓN DE USUARIOS — Nueva vista usuarios/ (exclusiva para administradores)
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+
+1) Menú de CUENTA (`login/auth.js`, `shared/navbar.html`, `shared/layout.js`)
+   - `verificarSesionUI()` agrega la opción "GESTIONAR USUARIOS" (`bi-people`,
+     acento dorado) hacia `<basePath>usuarios/index.html`, renderizada SOLO si
+     `esAdminActivo()` es true. Visitantes y rol "usuario" no la ven; al cerrar
+     sesión el menú se vuelve a pintar sin ella.
+   - `marcarEnlaceActivo()` reconoce `/usuarios/`.
+
+2) Nueva carpeta `usuarios/` (`index.html` + `usuarios.js`, `data-base-path="../"`)
+   - Protección de acceso: sin sesión o con rol distinto de "administrador" se
+     oculta el panel y se muestra un aviso editorial con botón "Volver al inicio".
+   - Encabezado "Gestión de usuarios" con el mismo estilo que "Explorar la colección".
+   - Filtros en tiempo real combinados: `#buscadorUsuarios` (nombre o correo),
+     `#filtroRolUsuario`, `#filtroEstadoUsuario`, `#contadorUsuarios` y
+     "Limpiar filtros".
+   - Listado con nombre, correo, insignias de rol y estado, y dos botones rápidos
+     por fila (suspender/activar y cambiar rol) con `stopPropagation()`; UPDATE a
+     `users` en Supabase y alerta en `#alertaSistema`. Autosuspensión o
+     autodegradación del administrador activo piden confirmación.
+   - Modal `#modalDetalleUsuario`: nombre, correo, fecha de creación en español,
+     artículos y eventos guardados (localStorage por user_id) y comentarios
+     (conteo en `comments`), botón Activar/Suspender y selector de rol. Los
+     cambios se reflejan al instante en la lista. Cierre con ×, clic fuera o Escape.
+
+3) Supabase (Management API con `.env.local`, fuera de Git)
+   - Política `gestion_usuarios_admin` (UPDATE) y permiso de actualización
+     restringido por columna a `activo` y `rol` para `anon`/`authenticated`
+     (reemplaza a `suspension_publica_users`, que solo permitía suspender).
+
+4) `css/estilos.css`: `.usuarios-lista`, `.usuario-fila*`, `.insignia-estado*`,
+   `.usuario-accion`, `.selector-rol*`.
+
+NOTAS
+   - RLS solo expone comentarios aprobados, por lo que el conteo cuenta únicamente esos.
+   - Los conteos de artículos/eventos guardados leen el localStorage del navegador actual.
+   - La autorización "admin" se valida en el cliente (arquitectura académica sin
+     Supabase Auth): con la clave anon cualquiera podría modificar `rol`/`activo`
+     por la API. Se recomienda migrar a Supabase Auth (ver Trabajo futuro).

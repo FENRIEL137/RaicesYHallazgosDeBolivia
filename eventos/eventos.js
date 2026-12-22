@@ -343,9 +343,22 @@ function renderizarEventos(lista) {
     const textoGuardado = guardado ? "Quitar" : "Guardar";
     const tituloGuardado = guardado ? "Quitar evento de Mi Recorrido Cultural" : "Guardar evento en Mi Recorrido Cultural";
 
+    // Controles exclusivos del administrador: insignia OCULTO y botón Editar (solo si esAdminActivo())
+    const esAdmin = esAdminActivo();
+    const estaOculto = ev.publicado === false;
+    const htmlInsigniaOculto = esAdmin && estaOculto
+      ? '<span class="insignia-oculto" title="Este evento está desactivado y no es visible para el público"><i class="bi bi-eye-slash" aria-hidden="true"></i> Oculto</span>'
+      : "";
+    const htmlBotonEditar = esAdmin
+      ? '<button type="button" class="btn-editar-evento solo-admin btn-contorno" data-id="' + ev.id + '" aria-label="Editar evento ' + evEscaparHTML(ev.titulo) + '" title="Editar evento">' +
+          '<i class="bi bi-pencil-square" aria-hidden="true"></i>' +
+        "</button>"
+      : "";
+
     html +=
-      '<article class="evento-tarjeta" data-id="' + ev.id + '" tabindex="0" aria-label="Ver detalles de ' + evEscaparHTML(ev.titulo) + '">' +
+      '<article class="evento-tarjeta' + (esAdmin && estaOculto ? " evento-tarjeta--oculto" : "") + '" data-id="' + ev.id + '" tabindex="0" aria-label="Ver detalles de ' + evEscaparHTML(ev.titulo) + '">' +
         '<div class="evento-tarjeta__marco">' +
+          htmlInsigniaOculto +
           '<img class="evento-tarjeta__img" src="' + evEscaparHTML(ev.imagen_url) + '" alt="' + evEscaparHTML(ev.titulo) + '" loading="lazy" onerror="this.onerror=null;this.src=IMAGEN_RESPALDO_MUSEO;">' +
           // Sello de fecha destacado en dorado
           '<div class="evento-tarjeta__fecha">' +
@@ -366,6 +379,7 @@ function renderizarEventos(lista) {
             '<button type="button" class="btn-guardar-evento' + claseGuardado + ' btn-contorno !text-[#1A1A1A] !border-[#1A1A1A] hover:!bg-[#0F0F0F] hover:!text-[#C5A059]" data-id="' + ev.id + '" title="' + tituloGuardado + '" aria-pressed="' + (guardado ? "true" : "false") + '">' +
               '<i class="bi ' + iconoGuardado + '" aria-hidden="true"></i> ' + textoGuardado +
             "</button>" +
+            htmlBotonEditar +
           "</div>" +
         "</div>" +
       "</article>";
@@ -381,6 +395,14 @@ function renderizarEventos(lista) {
 function cargarSelectoresEventos() {
   const departamentos = [];
   const categorias = [];
+
+  // Conservamos la selección actual y reiniciamos las opciones (se invoca también tras guardar)
+  const $selDepto = $("#filtroDepartamentoEvento");
+  const $selCat = $("#filtroCategoriaEvento");
+  const deptoPrevio = $selDepto.val();
+  const catPrevia = $selCat.val();
+  $selDepto.html('<option value="">Todos los departamentos</option>');
+  $selCat.html('<option value="">Todas las categorías</option>');
 
   evEventos.forEach(function (ev) {
     if (departamentos.indexOf(ev.departamento) === -1) {
@@ -400,6 +422,10 @@ function cargarSelectoresEventos() {
   categorias.forEach(function (c) {
     $("#filtroCategoriaEvento").append('<option value="' + evEscaparHTML(c) + '">' + evEscaparHTML(c) + "</option>");
   });
+
+  // Restauramos la selección previa si todavía existe
+  $selDepto.val(departamentos.indexOf(deptoPrevio) !== -1 ? deptoPrevio : "");
+  $selCat.val(categorias.indexOf(catPrevia) !== -1 ? catPrevia : "");
 }
 
 /**
@@ -575,10 +601,17 @@ async function inicializarEventos() {
     filtrarEventos();
   });
 
-  // Delegación nativa en la cartelera: botón Guardar/Quitar o abrir #modalEvento
+  // Delegación nativa en la cartelera: botón Editar (admin), Guardar/Quitar o abrir #modalEvento
   const listaEventosEl = document.getElementById("listaEventos");
   if (listaEventosEl) {
     listaEventosEl.addEventListener("click", function (event) {
+      const btnEditar = event.target.closest(".btn-editar-evento");
+      if (btnEditar) {
+        event.stopPropagation();
+        abrirModalFormEvento(btnEditar.dataset.id);
+        return;
+      }
+
       const btnGuardar = event.target.closest(".btn-guardar-evento");
       if (btnGuardar) {
         event.stopPropagation();
@@ -593,7 +626,7 @@ async function inicializarEventos() {
     });
 
     listaEventosEl.addEventListener("keydown", function (event) {
-      if (event.target.closest(".btn-guardar-evento")) {
+      if (event.target.closest(".btn-guardar-evento, .btn-editar-evento")) {
         return;
       }
       if (event.key === "Enter" || event.key === " ") {
@@ -606,11 +639,19 @@ async function inicializarEventos() {
     });
   }
 
-  // Controles de #modalEvento: marcador, cierre X, clic fuera y tecla Escape
+  // Controles de #modalEvento: editar (admin), marcador, cierre X, clic fuera y tecla Escape
   const modalEvento = document.getElementById("modalEvento");
+  const btnModalEvEditar = document.getElementById("btnModalEventoEditar");
   const btnModalEvRec = document.getElementById("btnModalEventoRecorrido");
   const btnCerrarEv = document.getElementById("btnCerrarModalEvento");
 
+  if (btnModalEvEditar) {
+    btnModalEvEditar.addEventListener("click", function () {
+      if (evModalActualId !== null) {
+        abrirModalFormEvento(evModalActualId);
+      }
+    });
+  }
   if (btnModalEvRec) {
     btnModalEvRec.addEventListener("click", function () {
       if (evModalActualId === null) {
@@ -632,31 +673,86 @@ async function inicializarEventos() {
   }
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") {
+      cerrarModalFormEvento();
       cerrarModalEvento();
     }
   });
 
-  // Al cerrar sesión desde el navbar, devolvemos botones a "GUARDAR" y contador a 0
-  document.addEventListener("click", function (event) {
-    if (event.target.closest("#btnCerrarSesion")) {
-      setTimeout(function () {
-        sincronizarBotonesEventos();
-        if (evModalActualId !== null) {
-          sincronizarBotonModalEvento(evModalActualId, false);
-        }
-        evActualizarContadorTotalNavbar();
-      }, 0);
+  // Eventos del formulario administrativo de eventos (#modalFormEvento)
+  inicializarAdminEventos();
+
+  // Al cerrar sesión: ocultamos botones admin, devolvemos botones a "GUARDAR" y recargamos solo publicados
+  document.addEventListener("sesion:cerrada", function () {
+    cerrarModalFormEvento();
+    sincronizarBotonesEventos();
+    if (evModalActualId !== null) {
+      sincronizarBotonModalEvento(evModalActualId, false);
     }
+    evActualizarContadorTotalNavbar();
+    recargarEventosDesdeSupabase();
   });
 
   // Sincronizamos el contador total cuando layout.js termine de inyectar el navbar
   document.addEventListener("layout:listo", evActualizarContadorTotalNavbar);
 
   // Mostramos esqueleto de carga estilo Louvre mientras consultamos Supabase
+  await recargarEventosDesdeSupabase();
+}
+
+/* =====================================================================
+   GESTIÓN ADMINISTRATIVA DE EVENTOS (crear, editar, desactivar/reactivar)
+   Visible y ejecutable únicamente cuando esAdminActivo() es true.
+   ===================================================================== */
+
+// ID del evento en edición (null = creando un evento nuevo)
+let evEditandoId = null;
+
+/** evRellenarSugerenciasAdmin(): llena los datalist de categorías y departamentos. */
+function evRellenarSugerenciasAdmin() {
+  const deptos = [];
+  const cats = [];
+  evEventos.forEach(function (ev) {
+    if (ev.departamento && deptos.indexOf(ev.departamento) === -1) deptos.push(ev.departamento);
+    if (ev.categoria_evento && cats.indexOf(ev.categoria_evento) === -1) cats.push(ev.categoria_evento);
+  });
+  deptos.sort();
+  cats.sort();
+  $("#listaDepartamentosEvento").html(
+    deptos.map(function (d) { return '<option value="' + evEscaparHTML(d) + '">'; }).join("")
+  );
+  $("#listaCategoriasEvento").html(
+    cats.map(function (c) { return '<option value="' + evEscaparHTML(c) + '">'; }).join("")
+  );
+}
+
+/** evActualizarPreviaImagen(): muestra la vista previa si la URL es válida. */
+function evActualizarPreviaImagen() {
+  const url = (document.getElementById("evImagen").value || "").trim();
+  const $previa = $("#evImagenPrevia");
+  if (typeof esUrlImagenValidaAdmin === "function" && esUrlImagenValidaAdmin(url)) {
+    $previa.attr("src", url).removeClass("hidden");
+  } else {
+    $previa.addClass("hidden").attr("src", "");
+  }
+}
+
+/** evMostrarMensajeForm(texto): muestra errores de validación con .fadeIn(). */
+function evMostrarMensajeForm(texto) {
+  const $msg = $("#mensajeFormEvento");
+  if (!texto) {
+    $msg.text("");
+    return;
+  }
+  $msg.stop(true, true).hide().text(texto).fadeIn(200);
+}
+
+/** recargarEventosDesdeSupabase(): consulta events (incluyendo ocultos solo si es admin). */
+async function recargarEventosDesdeSupabase() {
   mostrarEsqueletoEventos();
 
   try {
-    evEventos = await obtenerEventosSupabase();
+    const incluirOcultos = typeof esAdminActivo === "function" && esAdminActivo();
+    evEventos = await obtenerEventosSupabase(incluirOcultos);
   } catch (error) {
     console.error("eventos.js: error al cargar eventos", error);
     $("#listaEventos").empty();
@@ -669,7 +765,231 @@ async function inicializarEventos() {
 
   $("#eventosEstado").addClass("hidden");
   cargarSelectoresEventos();
+  evRellenarSugerenciasAdmin();
   filtrarEventos();
+}
+
+/** abrirModalFormEvento(idEvento): abre #modalFormEvento para crear (null) o editar. */
+function abrirModalFormEvento(idEvento) {
+  if (typeof esAdminActivo !== "function" || !esAdminActivo()) {
+    return;
+  }
+
+  // Si estaba abierto el modal de detalle, lo cerramos primero
+  cerrarModalEvento();
+
+  const form = document.getElementById("formEvento");
+  if (form) {
+    form.reset();
+  }
+  evMostrarMensajeForm("");
+  $("#btnGuardarEvento").prop("disabled", false).text("Guardar evento");
+
+  const $btnDesactivar = $("#btnDesactivarEvento");
+
+  if (idEvento !== null && idEvento !== undefined) {
+    const evento = evEventos.find(function (e) { return Number(e.id) === Number(idEvento); });
+    if (!evento) {
+      return;
+    }
+    evEditandoId = Number(evento.id);
+    $("#tituloFormEvento").text("Editar evento");
+    $("#evTitulo").val(evento.titulo || "");
+    $("#evSlug").val(evento.slug || "");
+    $("#evCategoria").val(evento.categoria_evento || "");
+    $("#evDepartamento").val(evento.departamento || "");
+    $("#evLugar").val(evento.lugar || "");
+    $("#evFechaInicio").val(evento.fecha_inicio || "");
+    $("#evFechaFin").val(evento.fecha_fin || "");
+    $("#evPrecio").val(evento.precio_entrada || "");
+    $("#evImagen").val(evento.imagen_url || "");
+    $("#evDescripcion").val(evento.descripcion || "");
+
+    // Botón Desactivar / Reactivar según el estado actual de `publicado`
+    const estaOculto = evento.publicado === false;
+    $btnDesactivar
+      .removeClass("hidden")
+      .toggleClass("form-admin__desactivar--reactivar", estaOculto)
+      .text(estaOculto ? "Reactivar" : "Desactivar");
+  } else {
+    evEditandoId = null;
+    $("#tituloFormEvento").text("Nuevo evento");
+    $btnDesactivar.addClass("hidden").removeClass("form-admin__desactivar--reactivar");
+  }
+
+  evActualizarPreviaImagen();
+
+  $("#modalFormEvento")
+    .attr("aria-hidden", "false")
+    .addClass("abierto")
+    .css("display", "flex")
+    .hide()
+    .fadeIn(220);
+
+  document.getElementById("evTitulo").focus();
+}
+
+/** cerrarModalFormEvento(): cierra #modalFormEvento con .fadeOut(). */
+function cerrarModalFormEvento() {
+  const $modal = $("#modalFormEvento");
+  if ($modal.length === 0 || !$modal.is(":visible")) {
+    return;
+  }
+  $modal.stop(true, true).fadeOut(180, function () {
+    $(this).removeClass("abierto").attr("aria-hidden", "true");
+  });
+  evEditandoId = null;
+}
+
+/** manejarSubmitFormEvento(event): valida y ejecuta INSERT o UPDATE en `events`. */
+async function manejarSubmitFormEvento(event) {
+  event.preventDefault();
+  if (typeof esAdminActivo !== "function" || !esAdminActivo()) {
+    cerrarModalFormEvento();
+    return;
+  }
+
+  const titulo = document.getElementById("evTitulo").value.trim();
+  const slugCrudo = document.getElementById("evSlug").value.trim();
+  const slug = generarSlugAdmin(slugCrudo || titulo);
+  const categoria = document.getElementById("evCategoria").value.trim();
+  const departamento = document.getElementById("evDepartamento").value.trim();
+  const lugar = document.getElementById("evLugar").value.trim();
+  const fechaInicio = document.getElementById("evFechaInicio").value;
+  const fechaFin = document.getElementById("evFechaFin").value;
+  const precio = document.getElementById("evPrecio").value.trim();
+  const imagenUrl = document.getElementById("evImagen").value.trim();
+  const descripcion = document.getElementById("evDescripcion").value.trim();
+
+  if (!titulo || !categoria || !departamento || !lugar || !fechaInicio || !fechaFin || !precio || !imagenUrl || !descripcion) {
+    evMostrarMensajeForm("Completa todos los campos obligatorios marcados con *.");
+    return;
+  }
+  if (!slug) {
+    evMostrarMensajeForm("Ingresa un título o slug válido (letras o números).");
+    return;
+  }
+  if (fechaFin < fechaInicio) {
+    evMostrarMensajeForm("La fecha de fin no puede ser anterior a la fecha de inicio.");
+    return;
+  }
+  if (!esUrlImagenValidaAdmin(imagenUrl)) {
+    evMostrarMensajeForm("Ingresa una URL de imagen válida que comience con http:// o https://.");
+    return;
+  }
+
+  const payload = {
+    titulo: titulo,
+    slug: slug,
+    categoria_evento: categoria,
+    departamento: departamento,
+    lugar: lugar,
+    fecha_inicio: fechaInicio,
+    fecha_fin: fechaFin,
+    precio_entrada: precio,
+    imagen_url: imagenUrl,
+    descripcion: descripcion
+  };
+  if (evEditandoId === null) {
+    payload.publicado = true;
+  }
+
+  const $btn = $("#btnGuardarEvento");
+  $btn.prop("disabled", true).text("Guardando...");
+  evMostrarMensajeForm("");
+
+  try {
+    await guardarEventoSupabase(evEditandoId, payload);
+  } catch (error) {
+    console.error("eventos.js: error al guardar evento", error);
+    evMostrarMensajeForm(
+      esErrorDuplicadoSupabase(error)
+        ? "Ya existe un evento con ese slug. Escribe un slug diferente."
+        : "No se pudo guardar el evento. Revisa tu conexión e inténtalo de nuevo."
+    );
+    $btn.prop("disabled", false).text("Guardar evento");
+    return;
+  }
+
+  const fueEdicion = evEditandoId !== null;
+  cerrarModalFormEvento();
+  evMostrarAlerta(fueEdicion ? "Evento actualizado correctamente." : "Nuevo evento creado correctamente.");
+  await recargarEventosDesdeSupabase();
+}
+
+/** manejarTogglePublicadoEvento(): desactiva (publicado=false) o reactiva (true) el evento. */
+async function manejarTogglePublicadoEvento() {
+  if (evEditandoId === null || typeof esAdminActivo !== "function" || !esAdminActivo()) {
+    return;
+  }
+  const evento = evEventos.find(function (e) { return Number(e.id) === evEditandoId; });
+  if (!evento) {
+    return;
+  }
+
+  const nuevoEstado = evento.publicado === false;
+  const mensajeConfirm = nuevoEstado
+    ? "¿Reactivar «" + evento.titulo + "» para que vuelva a ser visible al público?"
+    : "¿Desactivar «" + evento.titulo + "»? Dejará de mostrarse a los visitantes.";
+  if (!window.confirm(mensajeConfirm)) {
+    return;
+  }
+
+  const $btn = $("#btnDesactivarEvento");
+  $btn.prop("disabled", true);
+
+  try {
+    await cambiarPublicadoEventoSupabase(evEditandoId, nuevoEstado);
+  } catch (error) {
+    console.error("eventos.js: error al cambiar estado del evento", error);
+    evMostrarMensajeForm("No se pudo actualizar el estado del evento.");
+    $btn.prop("disabled", false);
+    return;
+  }
+
+  $btn.prop("disabled", false);
+  cerrarModalFormEvento();
+  evMostrarAlerta(nuevoEstado ? "Evento reactivado y visible al público." : "Evento desactivado (oculto al público).");
+  await recargarEventosDesdeSupabase();
+}
+
+/** inicializarAdminEventos(): vincula eventos nativos del modal #modalFormEvento. */
+function inicializarAdminEventos() {
+  const btnNuevo = document.getElementById("btnNuevoEvento");
+  const formEvento = document.getElementById("formEvento");
+  const modalForm = document.getElementById("modalFormEvento");
+  const btnCerrar = document.getElementById("btnCerrarFormEvento");
+  const btnCancelar = document.getElementById("btnCancelarFormEvento");
+  const btnDesactivar = document.getElementById("btnDesactivarEvento");
+  const inputImagen = document.getElementById("evImagen");
+
+  if (btnNuevo) {
+    btnNuevo.addEventListener("click", function () {
+      abrirModalFormEvento(null);
+    });
+  }
+  if (formEvento) {
+    formEvento.addEventListener("submit", manejarSubmitFormEvento);
+  }
+  if (btnCerrar) {
+    btnCerrar.addEventListener("click", cerrarModalFormEvento);
+  }
+  if (btnCancelar) {
+    btnCancelar.addEventListener("click", cerrarModalFormEvento);
+  }
+  if (modalForm) {
+    modalForm.addEventListener("click", function (event) {
+      if (event.target === modalForm) {
+        cerrarModalFormEvento();
+      }
+    });
+  }
+  if (btnDesactivar) {
+    btnDesactivar.addEventListener("click", manejarTogglePublicadoEvento);
+  }
+  if (inputImagen) {
+    inputImagen.addEventListener("input", evActualizarPreviaImagen);
+  }
 }
 
 document.addEventListener("DOMContentLoaded", inicializarEventos);
