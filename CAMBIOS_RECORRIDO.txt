@@ -626,3 +626,51 @@ NOTAS
    - No se modificaron catalogo.js, auth.js ni los módulos de los otros
      integrantes: todo el comportamiento se añade desde ui-responsivo.js.
    - Verificación: node --check js/ui-responsivo.js sin errores.
+
+
+=====================================================================
+SPRINT 2 — Ordenamiento, chips de filtros activos, validaciones (Jorge)
+           y CIERRE OFICIAL DEL SPRINT 2
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+Rama: sprint2-nils -> main
+
+ARCHIVOS CREADOS
+- js/filtros-validacion.js (módulo de Jorge, comentado en español con regla
+  híbrida: JS nativo para eventos/ordenamiento/RegExp y jQuery para chips,
+  mensajes y transiciones).
+
+ARCHIVOS MODIFICADOS
+- index.html, login/index.html, css/estilos.css
+
+1) Catálogo (index.html + js/filtros-validacion.js + css/estilos.css)
+   - Selector `#ordenCatalogo` junto a `#btnLimpiarFiltros` con 5 opciones:
+     Orden editorial (predeterminado), Título (A-Z), Título (Z-A),
+     Departamento (A-Z) y Sala (A-Z).
+   - `ordenarCatalogoActual()`: filtra `window.catalogoPiezasCache`, ordena
+     con `.sort()` y `localeCompare("es")`, llama a `renderizarCatalogo()` y
+     actualiza los chips.
+   - `actualizarResumenFiltros()`: dibuja con jQuery en `#resumenFiltrosActivos`
+     los chips de filtros activos (búsqueda, sala, departamento, etiqueta y
+     orden) con botón individual para quitar cada filtro.
+   - `validarEntradaBuscador()`: limpia espacios excesivos y advierte en
+     `#avisoBuscador` cuando se ingresan caracteres inválidos.
+
+2) Validación estructurada de Login (login/index.html + js/filtros-validacion.js)
+   - Contenedores por campo `#errorLoginEmail` y `#errorLoginPassword` con
+     estado `.campo-invalido` y `aria-invalid`.
+   - Tres estados visuales en `#mensajeLogin`: `.estado-error`,
+     `.estado-advertencia` y `.estado-exito`.
+   - `validarFormularioLogin()` en fase de captura: valida campos vacíos,
+     formato de correo (RegExp) y longitud mínima de contraseña (6 caracteres)
+     antes de consultar a Supabase.
+
+3) Verificación final y cierre del Sprint 2
+   - `node --check js/filtros-validacion.js`: sin errores.
+   - Verificado que `.env.local` NO es rastreado por Git.
+   - Verificado 0 referencias residuales a `datos.js` o `DB_RAICES` en
+     `*.html`, `*.js` y `*.css`.
+   - Los 4 módulos del Sprint 2 (`paginas-preferencias.js`, `ui-responsivo.js`,
+     `filtros-validacion.js`, `sesion-recorrido-s2.js`) están integrados y
+     listos en `main`.
+   - Estado: SPRINT 2 CERRADO Y FUSIONADO EN `main`.

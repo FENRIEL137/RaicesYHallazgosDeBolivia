@@ -1153,3 +1153,110 @@ body.vista-movil .btn-filtros-movil { display: inline-flex; }
 .btn-ojo.activo { color: var(--dorado-hover); }
 .btn-ojo:focus-visible { outline-offset: -2px; }
 .login-panel, .login-panel__interior, .login-formulario { min-width: 0; }   /* evita desbordes en grids */
+
+
+/* =====================================================================
+   SPRINT 2 (JORGE) — ORDENAMIENTO, CHIPS DE FILTROS ACTIVOS Y VALIDACIÓN
+   ===================================================================== */
+
+/* Selector de ordenamiento junto a los botones de acción del catálogo */
+.control-orden {
+  width: auto;
+  min-width: 220px;
+  padding: .5rem .85rem;
+  font-size: .78rem;
+}
+
+/* Aviso de validación del buscador (caracteres inválidos o espacios excesivos) */
+.aviso-buscador {
+  margin-top: .65rem;
+  padding: .55rem .85rem;
+  font-size: .8rem;
+  color: #8A5A00;
+  background: #FBF5E6;
+  border-left: 3px solid var(--dorado);
+}
+
+/* Contenedor de chips de filtros activos (#resumenFiltrosActivos) */
+.resumen-filtros {
+  margin-top: 1rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--borde);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.resumen-filtros__etiqueta {
+  font-size: .7rem;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  color: var(--tinta-2);
+  margin-right: .25rem;
+}
+.chip-filtro-activo {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  background: var(--blanco);
+  border: 1px solid var(--dorado);
+  color: var(--tinta);
+  font-size: .75rem;
+  padding: .28rem .65rem;
+  border-radius: 0;
+  transition: background-color var(--transicion), color var(--transicion);
+}
+.chip-filtro-activo__quitar {
+  background: transparent;
+  border: 0;
+  color: var(--dorado-hover);
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  font-size: .85rem;
+  display: inline-flex;
+  align-items: center;
+}
+.chip-filtro-activo__quitar:hover {
+  color: var(--negro-museo);
+}
+
+/* Feedback estructurado por campo en login/index.html */
+.login-error-campo {
+  min-height: 1rem;
+  margin-top: .35rem;
+  font-size: .76rem;
+  color: #A31616;
+}
+.input-login.campo-invalido {
+  border-bottom: 2px solid #A31616 !important;
+}
+
+/* Tres estados visuales diferenciados para #mensajeLogin (error / advertencia / exito) */
+.login-mensaje.estado-error,
+.login-mensaje.estado-advertencia,
+.login-mensaje.estado-exito {
+  padding: .7rem .9rem;
+  border-left: 3px solid currentColor;
+  font-size: .82rem;
+  line-height: 1.45;
+}
+.login-mensaje.estado-error {
+  color: #991B1B;
+  background: #FEF2F2;
+  border-color: #B91C1C;
+}
+.login-mensaje.estado-advertencia {
+  color: #8A5A00;
+  background: #FBF5E6;
+  border-color: var(--dorado);
+}
+.login-mensaje.estado-exito {
+  color: #166534;
+  background: #F0FDF4;
+  border-color: #15803D;
+}
+
+@media (max-width: 639px) {
+  .control-orden { width: 100%; min-width: 0; }
+}

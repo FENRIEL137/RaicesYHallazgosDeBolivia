@@ -65,22 +65,24 @@
         <form id="formLogin" class="login-formulario" novalidate aria-labelledby="tituloLogin">
           <div class="login-campo">
             <label for="loginEmail" class="login-etiqueta">Correo electrónico</label>
-            <input id="loginEmail" type="email" autocomplete="username" required aria-required="true" aria-describedby="mensajeLogin" class="input-login" placeholder="nombre@correo.com">
+            <input id="loginEmail" type="email" autocomplete="username" required aria-required="true" aria-describedby="errorLoginEmail mensajeLogin" class="input-login" placeholder="nombre@correo.com">
+            <p id="errorLoginEmail" class="login-error-campo" role="alert" aria-live="polite"></p>
           </div>
 
           <div class="login-campo">
             <label for="loginPassword" class="login-etiqueta">Contraseña</label>
             <div class="relative">
-              <input id="loginPassword" type="password" autocomplete="current-password" required aria-required="true" aria-describedby="ayudaPassword mensajeLogin" class="input-login !pr-12" placeholder="Mínimo 6 caracteres">
+              <input id="loginPassword" type="password" autocomplete="current-password" required aria-required="true" aria-describedby="errorLoginPassword ayudaPassword mensajeLogin" class="input-login !pr-12" placeholder="Mínimo 6 caracteres">
               <!-- Botón mostrar/ocultar contraseña (js/ui-responsivo.js sincroniza ícono, aria-pressed y aria-label) -->
               <button id="btnTogglePassword" type="button" class="btn-ojo" aria-label="Mostrar contraseña" aria-pressed="false" aria-controls="loginPassword">
                 <i class="bi bi-eye" aria-hidden="true"></i>
               </button>
             </div>
+            <p id="errorLoginPassword" class="login-error-campo" role="alert" aria-live="polite"></p>
             <p id="ayudaPassword" class="sr-only">La contraseña está oculta. Usa el botón de ojo para mostrarla u ocultarla.</p>
           </div>
 
-          <!-- Mensaje de error o éxito -->
+          <!-- Mensaje estructurado (estados: error / advertencia / exito) -->
           <p id="mensajeLogin" class="login-mensaje" role="alert" aria-live="assertive"></p>
 
           <button type="submit" class="btn-dorado w-full login-boton">Ingresar</button>
@@ -136,5 +138,7 @@
   <script src="../js/sesion-recorrido-s2.js"></script>
   <!-- Sprint 2 (Nils): refuerzo visual/accesible del botón mostrar/ocultar contraseña -->
   <script src="../js/ui-responsivo.js"></script>
+  <!-- Sprint 2 (Jorge): validación estructurada de formulario de acceso -->
+  <script src="../js/filtros-validacion.js"></script>
 </body>
 </html>

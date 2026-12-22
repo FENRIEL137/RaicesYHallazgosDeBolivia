@@ -76,9 +76,21 @@
           </select>
         </div>
 
+        <!-- Aviso de validación del buscador (js/filtros-validacion.js) -->
+        <p id="avisoBuscador" class="aviso-buscador hidden" role="status" aria-live="polite"></p>
+
         <div class="flex flex-wrap items-center justify-between gap-3 mt-5 text-sm">
           <p id="contadorHallazgos" class="font-semibold text-[#1A1A1A]" role="status" aria-live="polite">0 piezas exhibidas</p>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Selector de ordenamiento (Sprint 2 — Jorge) -->
+            <label for="ordenCatalogo" class="sr-only">Ordenar resultados</label>
+            <select id="ordenCatalogo" class="control-explora control-orden" aria-label="Ordenar hallazgos" aria-controls="galeriaHallazgos">
+              <option value="">Orden editorial (predeterminado)</option>
+              <option value="titulo-asc">Título (A-Z)</option>
+              <option value="titulo-desc">Título (Z-A)</option>
+              <option value="departamento-asc">Departamento (A-Z)</option>
+              <option value="sala-asc">Sala (A-Z)</option>
+            </select>
             <!-- Alternar vista de la galería: cuadrícula editorial / lista compacta (js/ui-responsivo.js) -->
             <button id="btnAlternarVista" type="button" class="btn-contorno btn-vista"
                     aria-pressed="false" aria-controls="galeriaHallazgos"
@@ -91,6 +103,9 @@
             </button>
           </div>
         </div>
+
+        <!-- Resumen interactivo de filtros activos (chips individuales — js/filtros-validacion.js) -->
+        <div id="resumenFiltrosActivos" class="resumen-filtros hidden" role="region" aria-label="Filtros activos"></div>
       </div>
     </section>
 
@@ -210,6 +225,8 @@
   <script src="js/sesion-recorrido-s2.js"></script>
   <!-- Sprint 2 (Nils): accesibilidad, clases responsivas y alternancia de vista -->
   <script src="js/ui-responsivo.js"></script>
+  <!-- Sprint 2 (Jorge): ordenamiento, chips de filtros activos y validación -->
+  <script src="js/filtros-validacion.js"></script>
   <!-- layout.js va al final: inyecta navbar/footer y reactiva sesión y contador -->
   <script src="shared/layout.js"></script>
 </body>
