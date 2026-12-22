@@ -12,8 +12,9 @@
        visuales (.fadeIn(), .fadeOut(), .delay()).
    ===================================================================== */
 
-// Claves estandarizadas en localStorage para recorrido, sesión, comentarios y moderación
+// Claves estandarizadas en localStorage para recorrido (artículos y eventos), sesión, comentarios y moderación
 const CLAVE_RECORRIDO = "mi_recorrido_bolivia";
+const CLAVE_RECORRIDO_EVENTOS = "mi_recorrido_eventos";
 const CLAVE_SESION = "sesion_raices";
 const CLAVE_COMENTARIOS_LOCALES = "comentarios_locales_raices";
 const CLAVE_MODERACION_LOCAL = "moderacion_comentarios_raices";
@@ -336,6 +337,9 @@ function abrirModalFicha(idPieza) {
 
   // Sincronizamos el botón marcador del modal según si la pieza ya está guardada
   sincronizarBotonModal(pieza.id, false);
+
+  // Sincronizamos el ID en el botón de edición de administrador (si existe en el modal)
+  $("#btnModalEditarArticulo").attr("data-id", pieza.id);
 
   // Renderizamos los comentarios aprobados de esta pieza
   renderizarComentarios(pieza.id);
@@ -860,8 +864,9 @@ function agregarARecorrido(idPieza) {
     sincronizarBotonModal(idNumerico, false);
   }
   if (document.getElementById("filasRecorrido")) {
-    $("#contadorRecorrido").text(recorrido.length);
+    actualizarContadorTotalRecorrido();
     renderizarFilasRecorrido(piezasSupabaseCache);
+    actualizarVisibilidadAccionesRecorrido();
   } else {
     renderizarRecorrido();
   }
@@ -898,8 +903,8 @@ function quitarDeRecorrido(idPieza, opciones) {
   });
   claveUltimaConsulta = recorridoActualizado.join(",");
 
-  // Sincronizamos contador, botones del catálogo y botón del modal
-  $("#contadorRecorrido").text(recorridoActualizado.length);
+  // Sincronizamos contador total (artículos + eventos), botones del catálogo y botón del modal
+  actualizarContadorTotalRecorrido();
   sincronizarBotonesCatalogo();
   if (piezaActualModalId === idNumerico) {
     sincronizarBotonModal(idNumerico, false);
@@ -911,6 +916,7 @@ function quitarDeRecorrido(idPieza, opciones) {
   if (!(opciones && opciones.omitirRenderAgenda)) {
     if (document.getElementById("filasRecorrido")) {
       renderizarFilasRecorrido(piezasSupabaseCache);
+      actualizarVisibilidadAccionesRecorrido();
     } else {
       renderizarRecorrido();
     }
@@ -973,6 +979,383 @@ let piezasSupabaseCache = [];
 let claveUltimaConsulta = "";
 // Contador para descartar respuestas viejas si se renderiza varias veces seguidas
 let tokenRenderRecorrido = 0;
+
+// Caché y estado del modal para los EVENTOS guardados en Mi Recorrido
+let eventosSupabaseCache = [];
+let eventoActualModalId = null;
+let eventoActualModalObj = null;
+
+// Nombres de meses en español para formatear fechas de eventos sin desfases de zona horaria
+const REC_MESES_LARGOS = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+];
+
+/**
+ * obtenerClaveEventosUsuario() / obtenerEventosGuardados() / guardarEventosEnStorage()
+ * Gestionan los IDs de eventos guardados por usuario ("mi_recorrido_eventos_<user_id>").
+ */
+function obtenerClaveEventosUsuario() {
+  const sesion = obtenerSesionActiva();
+  if (!sesion || !sesion.id) {
+    return null;
+  }
+  return CLAVE_RECORRIDO_EVENTOS + "_" + sesion.id;
+}
+
+function obtenerEventosGuardados() {
+  const clave = obtenerClaveEventosUsuario();
+  if (!clave) {
+    return [];
+  }
+  try {
+    const lista = JSON.parse(localStorage.getItem(clave) || "[]");
+    return Array.isArray(lista) ? lista : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function guardarEventosEnStorage(listaIds) {
+  const clave = obtenerClaveEventosUsuario();
+  if (!clave) {
+    return false;
+  }
+  localStorage.setItem(clave, JSON.stringify(listaIds));
+  return true;
+}
+
+function estaEventoEnRecorrido(idEvento) {
+  const idNum = Number(idEvento);
+  return obtenerEventosGuardados().some(function (id) {
+    return Number(id) === idNum;
+  });
+}
+
+/**
+ * actualizarContadorTotalRecorrido()
+ * Suma los artículos guardados + los eventos guardados del usuario con sesión
+ * activa y actualiza #contadorRecorrido en el navbar (0 si no hay sesión).
+ */
+function actualizarContadorTotalRecorrido(articulosPersonalizados, eventosPersonalizados) {
+  if (!obtenerSesionActiva()) {
+    $("#contadorRecorrido").text(0);
+    return;
+  }
+  const cantArt = typeof articulosPersonalizados === "number"
+    ? articulosPersonalizados
+    : obtenerRecorridoGuardado().length;
+  const cantEv = typeof eventosPersonalizados === "number"
+    ? eventosPersonalizados
+    : obtenerEventosGuardados().length;
+  $("#contadorRecorrido").text(cantArt + cantEv);
+}
+
+/**
+ * actualizarVisibilidadAccionesRecorrido()
+ * En recorrido/index.html muestra el bloque #accionesRecorrido ("Vaciar recorrido")
+ * cuando el usuario tiene al menos un artículo O un evento guardado.
+ */
+function actualizarVisibilidadAccionesRecorrido() {
+  const $acciones = $("#accionesRecorrido");
+  if ($acciones.length === 0) {
+    return;
+  }
+  const hayContenido =
+    obtenerSesionActiva() &&
+    (obtenerRecorridoGuardado().length > 0 || obtenerEventosGuardados().length > 0);
+  $acciones.toggleClass("hidden", !hayContenido);
+}
+
+/** formatearFechaEventoRecorrido(ev): "Del 6 al 9 de febrero de 2027". */
+function formatearFechaEventoRecorrido(ev) {
+  const pA = String(ev.fecha_inicio || "").split("-");
+  const pB = String(ev.fecha_fin || "").split("-");
+  if (pA.length !== 3) {
+    return String(ev.fecha_inicio || "");
+  }
+  const dA = Number(pA[2]);
+  const mA = Number(pA[1]) - 1;
+  const yA = Number(pA[0]);
+  if (ev.fecha_inicio === ev.fecha_fin || pB.length !== 3) {
+    return dA + " de " + REC_MESES_LARGOS[mA] + " de " + yA;
+  }
+  const dB = Number(pB[2]);
+  const mB = Number(pB[1]) - 1;
+  const yB = Number(pB[0]);
+  if (mA === mB && yA === yB) {
+    return "Del " + dA + " al " + dB + " de " + REC_MESES_LARGOS[mA] + " de " + yA;
+  }
+  return "Del " + dA + " de " + REC_MESES_LARGOS[mA] + " al " + dB + " de " + REC_MESES_LARGOS[mB] + " de " + yB;
+}
+
+/** buscarEventoGuardadoPorId(idEvento): busca en la caché o en el modal actual. */
+function buscarEventoGuardadoPorId(idEvento) {
+  const idNum = Number(idEvento);
+  const enCache = eventosSupabaseCache.find(function (e) {
+    return Number(e.id) === idNum;
+  });
+  if (enCache) {
+    return enCache;
+  }
+  if (eventoActualModalObj && Number(eventoActualModalObj.id) === idNum) {
+    return eventoActualModalObj;
+  }
+  return null;
+}
+
+/** sincronizarBotonModalEventoRecorrido(idEvento, animar): estado visual + pulso en #btnModalEventoRecorrido. */
+function sincronizarBotonModalEventoRecorrido(idEvento, animar) {
+  const $btn = $("#btnModalEventoRecorrido");
+  if ($btn.length === 0) {
+    return;
+  }
+  const guardado = estaEventoEnRecorrido(idEvento);
+  if (guardado) {
+    $btn
+      .addClass("guardado")
+      .attr("aria-pressed", "true")
+      .attr("title", "Quitar evento de Mi Recorrido Cultural")
+      .attr("aria-label", "Quitar evento de Mi Recorrido Cultural")
+      .html('<i class="bi bi-bookmark-check-fill" aria-hidden="true"></i>');
+
+    if (animar) {
+      $btn.removeClass("animar-pulso");
+      void $btn[0].offsetWidth;
+      $btn.addClass("animar-pulso");
+      setTimeout(function () {
+        $btn.removeClass("animar-pulso");
+      }, 460);
+    }
+  } else {
+    $btn
+      .removeClass("guardado animar-pulso")
+      .attr("aria-pressed", "false")
+      .attr("title", "Guardar evento en Mi Recorrido Cultural")
+      .attr("aria-label", "Guardar evento en Mi Recorrido Cultural")
+      .html('<i class="bi bi-bookmark-plus" aria-hidden="true"></i>');
+  }
+}
+
+/** abrirModalEventoRecorrido(idEvento): rellena y abre #modalEvento desde recorrido/index.html. */
+function abrirModalEventoRecorrido(idEvento) {
+  const evento = buscarEventoGuardadoPorId(idEvento);
+  if (!evento) {
+    return;
+  }
+
+  eventoActualModalId = Number(evento.id);
+  eventoActualModalObj = evento;
+
+  $("#modalEventoImagen")
+    .attr("src", evento.imagen_url || IMAGEN_RESPALDO_MUSEO)
+    .attr("alt", evento.titulo);
+  $("#modalEventoCategoria").text(evento.categoria_evento);
+  $("#modalEventoTitulo").text(evento.titulo);
+  $("#modalEventoFecha").text(formatearFechaEventoRecorrido(evento));
+  $("#modalEventoLugar").text(evento.lugar + " · " + evento.departamento);
+  $("#modalEventoPrecio").text(evento.precio_entrada);
+  $("#modalEventoDescripcion").text(evento.descripcion);
+
+  sincronizarBotonModalEventoRecorrido(evento.id, false);
+
+  $("#modalEvento")
+    .attr("aria-hidden", "false")
+    .addClass("abierto")
+    .css("display", "flex")
+    .hide()
+    .fadeIn(250);
+}
+
+/** cerrarModalEventoRecorrido(): cierra #modalEvento suavemente con jQuery. */
+function cerrarModalEventoRecorrido() {
+  const $modal = $("#modalEvento");
+  if (!$modal.is(":visible")) {
+    return;
+  }
+  $modal.fadeOut(200, function () {
+    $(this).removeClass("abierto").attr("aria-hidden", "true");
+  });
+  eventoActualModalId = null;
+}
+
+/** alternarEventoDesdeModalRecorrido(idEvento): quita o vuelve a agregar un evento desde #modalEvento. */
+function alternarEventoDesdeModalRecorrido(idEvento) {
+  if (!obtenerSesionActiva()) {
+    mostrarAlertaRequiereSesion();
+    return false;
+  }
+
+  const idNum = Number(idEvento);
+  const lista = obtenerEventosGuardados();
+  const yaExiste = lista.some(function (id) { return Number(id) === idNum; });
+
+  if (yaExiste) {
+    const nueva = lista.filter(function (id) { return Number(id) !== idNum; });
+    guardarEventosEnStorage(nueva);
+    eventosSupabaseCache = eventosSupabaseCache.filter(function (e) { return Number(e.id) !== idNum; });
+    actualizarContadorTotalRecorrido();
+    renderizarFilasEventosRecorrido(eventosSupabaseCache);
+    actualizarVisibilidadAccionesRecorrido();
+    mostrarAlertaSistema("Evento retirado de tu Recorrido Cultural.");
+    return false;
+  }
+
+  const evento = buscarEventoGuardadoPorId(idNum);
+  if (!evento) {
+    return false;
+  }
+  lista.push(idNum);
+  guardarEventosEnStorage(lista);
+  if (!eventosSupabaseCache.some(function (e) { return Number(e.id) === idNum; })) {
+    eventosSupabaseCache.push(evento);
+  }
+  actualizarContadorTotalRecorrido();
+  renderizarFilasEventosRecorrido(eventosSupabaseCache);
+  actualizarVisibilidadAccionesRecorrido();
+  mostrarAlertaSistema("«" + evento.titulo + "» añadido a Mi Recorrido Cultural.");
+  return true;
+}
+
+/** quitarEventoConAnimacionAgenda(idEvento, elementoTarjeta): salida fluida en #filasEventosRecorrido. */
+function quitarEventoConAnimacionAgenda(idEvento, elementoTarjeta) {
+  if (!obtenerSesionActiva()) {
+    mostrarAlertaRequiereSesion();
+    return;
+  }
+  if (!elementoTarjeta || elementoTarjeta.classList.contains("tarjeta-agenda--saliendo")) {
+    return;
+  }
+
+  const idNum = Number(idEvento);
+  const nueva = obtenerEventosGuardados().filter(function (id) { return Number(id) !== idNum; });
+  guardarEventosEnStorage(nueva);
+  eventosSupabaseCache = eventosSupabaseCache.filter(function (e) { return Number(e.id) !== idNum; });
+
+  actualizarContadorTotalRecorrido();
+  if (eventoActualModalId === idNum) {
+    sincronizarBotonModalEventoRecorrido(idNum, false);
+  }
+  mostrarAlertaSistema("Evento retirado de tu Recorrido Cultural.");
+
+  $(elementoTarjeta).addClass("tarjeta-agenda--saliendo");
+  setTimeout(function () {
+    renderizarFilasEventosRecorrido(eventosSupabaseCache);
+    actualizarVisibilidadAccionesRecorrido();
+  }, 430);
+}
+
+/**
+ * renderizarFilasEventosRecorrido(eventos)
+ * Dibuja las filas de "EVENTOS GUARDADOS" con el mismo acordeón horizontal
+ * (.fila-agenda / .tarjeta-agenda, máximo 5 tarjetas por fila).
+ * Cada tarjeta muestra únicamente: categoría, título y fecha · departamento.
+ */
+function renderizarFilasEventosRecorrido(eventos) {
+  const $contenedor = $("#filasEventosRecorrido");
+  const $vacio = $("#eventosRecorridoVacio");
+  if ($contenedor.length === 0) {
+    return;
+  }
+
+  $contenedor.empty();
+
+  if (eventos.length === 0) {
+    $vacio.removeClass("hidden").hide().fadeIn(250);
+    return;
+  }
+
+  $vacio.addClass("hidden");
+
+  for (let inicio = 0; inicio < eventos.length; inicio += MAX_TARJETAS_POR_FILA) {
+    const grupo = eventos.slice(inicio, inicio + MAX_TARJETAS_POR_FILA);
+    let htmlTarjetas = "";
+
+    grupo.forEach(function (ev) {
+      const tieneImagen = Boolean(ev.imagen_url);
+      const htmlImagen = tieneImagen
+        ? '<img class="tarjeta-agenda__img" src="' + escaparHTML(ev.imagen_url) + '" alt="' + escaparHTML(ev.titulo) + '" loading="lazy" onerror="this.onerror=null;this.closest(\'.tarjeta-agenda\').classList.add(\'sin-imagen\');this.remove();">'
+        : "";
+
+      htmlTarjetas +=
+        '<article class="tarjeta-agenda" tabindex="0" role="button" data-evento-id="' + ev.id + '" ' +
+                 'aria-label="Ver detalles del evento ' + escaparHTML(ev.titulo) + '">' +
+          htmlImagen +
+          '<div class="tarjeta-agenda__velo"></div>' +
+          // Botón marcador en la esquina superior derecha (visible solo al expandir la tarjeta)
+          '<button type="button" class="tarjeta-agenda__quitar tarjeta-agenda__quitar-evento" data-evento-id="' + ev.id + '" ' +
+                  'title="Quitar evento de Mi Recorrido Cultural" ' +
+                  'aria-label="Quitar ' + escaparHTML(ev.titulo) + ' de Mi Recorrido Cultural">' +
+            '<i class="bi bi-bookmark-check-fill" aria-hidden="true"></i>' +
+          "</button>" +
+          '<div class="tarjeta-agenda__contenido">' +
+            // 1) Categoría del evento (badge superior izquierdo)
+            '<span class="tarjeta-agenda__categoria">' + escaparHTML(ev.categoria_evento) + "</span>" +
+            "<div>" +
+              // 2) Título serif grande en blanco
+              '<h3 class="tarjeta-agenda__titulo">' + escaparHTML(ev.titulo) + "</h3>" +
+              // 3) Fecha y departamento en la parte inferior
+              '<p class="tarjeta-agenda__sala">' + escaparHTML(formatearFechaEventoRecorrido(ev)) + " &middot; " + escaparHTML(ev.departamento) + "</p>" +
+            "</div>" +
+          "</div>" +
+        "</article>";
+    });
+
+    $contenedor.append('<div class="fila-agenda"' + estiloAnchoFila(grupo.length) + ">" + htmlTarjetas + "</div>");
+  }
+}
+
+/**
+ * renderizarEventosRecorrido()
+ * Consulta los eventos publicados en Supabase y filtra los guardados por el
+ * usuario activo (en el orden en que los guardó).
+ */
+async function renderizarEventosRecorrido() {
+  const $seccion = $("#seccionEventosRecorrido");
+  if ($seccion.length === 0) {
+    return;
+  }
+
+  if (!obtenerSesionActiva()) {
+    eventosSupabaseCache = [];
+    $seccion.addClass("hidden");
+    $("#filasEventosRecorrido").empty();
+    return;
+  }
+
+  $seccion.removeClass("hidden");
+  const idsEventos = obtenerEventosGuardados();
+
+  if (idsEventos.length === 0) {
+    eventosSupabaseCache = [];
+    renderizarFilasEventosRecorrido([]);
+    actualizarVisibilidadAccionesRecorrido();
+    return;
+  }
+
+  try {
+    const todos = typeof obtenerEventosSupabase === "function" ? await obtenerEventosSupabase() : [];
+    eventosSupabaseCache = idsEventos
+      .map(function (id) {
+        return todos.find(function (ev) { return Number(ev.id) === Number(id); });
+      })
+      .filter(Boolean);
+  } catch (error) {
+    console.error("recorrido.js: error al consultar eventos guardados en Supabase", error);
+    eventosSupabaseCache = [];
+  }
+
+  if (!obtenerSesionActiva()) {
+    return;
+  }
+
+  renderizarFilasEventosRecorrido(eventosSupabaseCache);
+  actualizarContadorTotalRecorrido(
+    piezasSupabaseCache.length || obtenerRecorridoGuardado().length,
+    eventosSupabaseCache.length
+  );
+  actualizarVisibilidadAccionesRecorrido();
+}
 
 /**
  * buscarPiezaPorId(idPieza)
@@ -1045,6 +1428,7 @@ async function renderizarRecorrido() {
   if (!sesion) {
     tokenRenderRecorrido++;
     piezasSupabaseCache = [];
+    eventosSupabaseCache = [];
     claveUltimaConsulta = "";
     $("#contadorRecorrido").text(0);
     sincronizarBotonesCatalogo();
@@ -1054,6 +1438,8 @@ async function renderizarRecorrido() {
 
     if (hayFilasRecorrido) {
       $("#filasRecorrido").empty().addClass("hidden");
+      $("#seccionEventosRecorrido").addClass("hidden");
+      $("#filasEventosRecorrido").empty();
       $("#accionesRecorrido").addClass("hidden");
       $("#recorridoVacio").addClass("hidden");
       $("#recorridoSinSesion").removeClass("hidden").hide().fadeIn(300);
@@ -1064,15 +1450,16 @@ async function renderizarRecorrido() {
   // ----- CASO CON SESIÓN INICIADA -----
   const idsGuardados = obtenerRecorridoGuardado();
 
-  // ----- index.html: actualizamos contador y botones del catálogo -----
+  // ----- index.html: actualizamos contador combinado (artículos + eventos) y botones del catálogo -----
   if (!hayFilasRecorrido) {
+    const cantEventos = obtenerEventosGuardados().length;
     if (Array.isArray(window.catalogoPiezasCache) && window.catalogoPiezasCache.length > 0) {
       const encontradas = idsGuardados.filter(function (id) {
         return window.catalogoPiezasCache.some(function (p) { return p.id === Number(id); });
       });
-      $("#contadorRecorrido").text(encontradas.length);
+      $("#contadorRecorrido").text(encontradas.length + cantEventos);
     } else {
-      $("#contadorRecorrido").text(idsGuardados.length);
+      $("#contadorRecorrido").text(idsGuardados.length + cantEventos);
     }
     sincronizarBotonesCatalogo();
     return;
@@ -1082,11 +1469,15 @@ async function renderizarRecorrido() {
   $("#recorridoSinSesion").addClass("hidden");
   $("#filasRecorrido").removeClass("hidden");
 
+  // Lanzamos en paralelo el renderizado de la sección separada de Eventos Guardados
+  renderizarEventosRecorrido();
+
   const token = ++tokenRenderRecorrido;
-  $("#contadorRecorrido").text(idsGuardados.length); // valor provisional
+  actualizarContadorTotalRecorrido(); // valor provisional combinado
 
   if (idsGuardados.length === 0) {
     renderizarFilasRecorrido([]);
+    actualizarVisibilidadAccionesRecorrido();
     return;
   }
 
@@ -1098,8 +1489,9 @@ async function renderizarRecorrido() {
     return;
   }
 
-  $("#contadorRecorrido").text(piezas.length);
+  actualizarContadorTotalRecorrido(piezas.length, obtenerEventosGuardados().length);
   renderizarFilasRecorrido(piezas);
+  actualizarVisibilidadAccionesRecorrido();
 }
 
 /* =====================================================================
@@ -1241,6 +1633,11 @@ document.addEventListener("DOMContentLoaded", function () {
     inicializarHoverCuratorial();
 
     galeria.addEventListener("click", function (event) {
+      // A0) Si el clic ocurrió en .btn-editar-articulo (solo admin), no abrimos #modalFicha
+      if (event.target.closest(".btn-editar-articulo")) {
+        return;
+      }
+
       // A) Si el clic ocurrió dentro de .btn-agregar-recorrido, alternamos Guardar/Quitar sin abrir el modal
       const btnAgregar = event.target.closest(".btn-agregar-recorrido");
       if (btnAgregar) {
@@ -1339,8 +1736,68 @@ document.addEventListener("DOMContentLoaded", function () {
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") {
       cerrarModalFicha();
+      cerrarModalEventoRecorrido();
     }
   });
+
+  // 5b) Eventos del apartado "Eventos Guardados" y su modal #modalEvento (recorrido/index.html)
+  const filasEventos = document.getElementById("filasEventosRecorrido");
+  if (filasEventos) {
+    filasEventos.addEventListener("click", function (event) {
+      const btnQuitarEv = event.target.closest(".tarjeta-agenda__quitar-evento");
+      if (btnQuitarEv) {
+        event.stopPropagation();
+        event.preventDefault();
+        quitarEventoConAnimacionAgenda(
+          btnQuitarEv.getAttribute("data-evento-id"),
+          btnQuitarEv.closest(".tarjeta-agenda")
+        );
+        return;
+      }
+
+      const tarjetaEv = event.target.closest(".tarjeta-agenda[data-evento-id]");
+      if (tarjetaEv) {
+        abrirModalEventoRecorrido(tarjetaEv.getAttribute("data-evento-id"));
+      }
+    });
+
+    filasEventos.addEventListener("keydown", function (event) {
+      if (event.target.closest(".tarjeta-agenda__quitar-evento")) {
+        return;
+      }
+      if (event.key === "Enter" || event.key === " ") {
+        const tarjetaEv = event.target.closest(".tarjeta-agenda[data-evento-id]");
+        if (tarjetaEv) {
+          event.preventDefault();
+          abrirModalEventoRecorrido(tarjetaEv.getAttribute("data-evento-id"));
+        }
+      }
+    });
+  }
+
+  const modalEventoRec = document.getElementById("modalEvento");
+  const btnModalEvRec = document.getElementById("btnModalEventoRecorrido");
+  const btnCerrarEvRec = document.getElementById("btnCerrarModalEvento");
+
+  if (btnModalEvRec) {
+    btnModalEvRec.addEventListener("click", function () {
+      if (eventoActualModalId === null) {
+        return;
+      }
+      const quedoGuardado = alternarEventoDesdeModalRecorrido(eventoActualModalId);
+      sincronizarBotonModalEventoRecorrido(eventoActualModalId, quedoGuardado);
+    });
+  }
+  if (btnCerrarEvRec) {
+    btnCerrarEvRec.addEventListener("click", cerrarModalEventoRecorrido);
+  }
+  if (modalEventoRec) {
+    modalEventoRec.addEventListener("click", function (event) {
+      if (event.target === modalEventoRec) {
+        cerrarModalEventoRecorrido();
+      }
+    });
+  }
 
   // 6) Envío de nuevos comentarios, respuestas (parent_id) y moderación dentro del modal
   const formComentario = document.getElementById("formComentarioModal");
@@ -1397,16 +1854,18 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // 6) Botón para vaciar todo el recorrido guardado (solo existe en recorrido/index.html)
+  // 7) Botón para vaciar todo el recorrido guardado (artículos + eventos en recorrido/index.html)
   const btnVaciarRecorrido = document.getElementById("btnVaciarRecorrido");
   if (btnVaciarRecorrido) {
     btnVaciarRecorrido.addEventListener("click", function () {
-      if (obtenerRecorridoGuardado().length === 0) {
+      if (obtenerRecorridoGuardado().length === 0 && obtenerEventosGuardados().length === 0) {
         mostrarAlertaSistema("Tu Recorrido Cultural ya está vacío.");
         return;
       }
       guardarRecorridoEnStorage([]);
+      guardarEventosEnStorage([]);
       piezasSupabaseCache = [];
+      eventosSupabaseCache = [];
       claveUltimaConsulta = "";
       sincronizarBotonesCatalogo();
       renderizarRecorrido();

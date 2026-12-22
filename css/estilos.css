@@ -1325,3 +1325,361 @@ body.vista-movil .btn-filtros-movil { display: inline-flex; }
   /* En móvil la caja del modal ocupa toda la pantalla: sin sombra ni desplazamiento */
   #modalFicha.abierto .caja-modal { box-shadow: none; }
 }
+
+
+/* =====================================================================
+   INTEGRACIÓN EVENTOS <-> MI RECORRIDO CULTURAL (#modalEvento y botones)
+   ===================================================================== */
+
+/* Modal de ficha del evento: misma estética dividida que #modalFicha */
+#modalEvento {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(0, 0, 0, .75);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+#modalEvento.abierto {
+  display: flex;
+}
+#modalEvento .caja-modal {
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  max-width: 1000px;
+  width: 100%;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+/* Tarjetas de eventos interactivas y pie de acción Guardar / Quitar */
+.evento-tarjeta {
+  cursor: pointer;
+}
+.evento-tarjeta__acciones {
+  margin-top: 1.15rem;
+  padding-top: .9rem;
+  border-top: 1px solid var(--borde);
+  display: flex;
+  justify-content: flex-end;
+}
+.btn-guardar-evento {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
+}
+.btn-guardar-evento.guardado {
+  background-color: var(--dorado) !important;
+  border-color: var(--dorado) !important;
+  color: var(--negro-museo) !important;
+  font-weight: 600;
+}
+.btn-guardar-evento.guardado:hover {
+  background-color: var(--negro-museo) !important;
+  border-color: var(--negro-museo) !important;
+  color: var(--dorado) !important;
+}
+
+@media (max-width: 639px) {
+  #modalEvento { padding: 0; align-items: stretch; }
+  #modalEvento .caja-modal { max-height: 100vh; height: 100%; border: 0; }
+}
+
+
+/* =====================================================================
+   REGISTRO, MENÚ DE CUENTA, FICHA DE CUENTA Y MODAL DE SUSPENSIÓN
+   (registro/, cuenta/, shared/navbar.html y login/auth.js)
+   ===================================================================== */
+
+/* ---------- Enlace editorial "¿No tienes cuenta?" (login y registro) ---------- */
+.login-enlace-registro {
+  text-align: center; font-size: .82rem; color: var(--tinta-2); margin-top: -.5rem;
+}
+.login-enlace-registro a {
+  color: var(--dorado-texto); font-weight: 600; letter-spacing: .04em;
+  border-bottom: 1px solid var(--dorado); transition: color var(--transicion), border-color var(--transicion);
+}
+.login-enlace-registro a:hover { color: var(--negro-museo); border-color: var(--negro-museo); }
+.login-enlace-registro--pie { margin-top: .5rem; }
+
+/* ---------- Menú desplegable de cuenta en el navbar ---------- */
+.menu-cuenta { position: relative; }
+.menu-cuenta__trigger {
+  background: transparent; border: 0; padding: .25rem 0; cursor: pointer;
+}
+.menu-cuenta__trigger[aria-expanded="true"] { color: var(--dorado); }
+.menu-cuenta__flecha {
+  font-size: .72rem !important;
+  transition: transform .22s ease;
+}
+.menu-cuenta__trigger[aria-expanded="true"] .menu-cuenta__flecha {
+  transform: rotate(180deg);
+}
+
+.menu-cuenta__tarjeta {
+  display: none;                       /* jQuery .fadeToggle() la muestra */
+  position: absolute; right: 0; top: calc(100% + .7rem); z-index: 60;
+  min-width: 13.5rem; background: var(--blanco); color: var(--tinta);
+  border: 1px solid var(--borde); border-top: 3px solid var(--dorado); border-radius: 0;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+  animation: menu-cuenta-entrada .22s ease;   /* se reinicia cada vez que pasa de display:none a block */
+}
+@keyframes menu-cuenta-entrada {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.menu-cuenta__opcion {
+  display: flex; align-items: center; gap: .7rem; width: 100%;
+  padding: .9rem 1.2rem; text-align: left; border-radius: 0;
+  font-size: .76rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 600;
+  background: transparent; border: 0; border-bottom: 1px solid var(--borde);
+  border-left: 3px solid transparent; cursor: pointer;
+  transition: background var(--transicion), color var(--transicion), border-color var(--transicion);
+}
+.menu-cuenta__opcion:last-child { border-bottom: 0; }
+.menu-cuenta__opcion i { font-size: 1rem; }
+
+/* Opción 1: "Mi cuenta" — acento dorado/ámbar Louvre */
+.menu-cuenta__opcion--cuenta { color: var(--dorado-texto); }
+.menu-cuenta__opcion--cuenta i { color: var(--dorado); }
+.menu-cuenta__opcion--cuenta:hover {
+  background: #FAF5EB; color: var(--negro-museo); border-left-color: var(--dorado);
+}
+.menu-cuenta__opcion--cuenta:hover i { color: var(--dorado-hover); }
+
+/* Opción 2: "Cerrar sesión" — acento rojo editorial sobrio */
+.menu-cuenta__opcion--salir { color: #C0392B; }
+.menu-cuenta__opcion--salir i { color: #C0392B; }
+.menu-cuenta__opcion--salir:hover {
+  background: #FDF2F1; color: #96281B; border-left-color: #C0392B;
+}
+.menu-cuenta__opcion--salir:hover i { color: #96281B; }
+
+/* ---------- Modal global de suspensión (#modalSuspenderCuenta) ---------- */
+.modal-suspender { z-index: 90; background: rgba(15, 15, 15, .82); }   /* fondo oscuro translúcido */
+.modal-suspender__caja { max-width: 32rem; border-top-color: #B26B00; }
+.modal-suspender__mensaje { min-height: 1.25rem; margin-top: 1.25rem; font-size: .85rem; color: #A31616; }
+.modal-suspender__mensaje--exito { color: var(--dorado-texto); font-weight: 600; }
+.modal-suspender__acciones { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; margin-top: 1.5rem; }
+.modal-suspender__btn-cancelar { color: var(--tinta) !important; border-color: var(--tinta) !important; }
+.modal-suspender__btn-cancelar:hover { background: var(--tinta) !important; color: #fff !important; }
+.modal-suspender__btn-confirmar {
+  background: #8A2B12; color: #fff; border: 1px solid #8A2B12; border-radius: 0;
+  padding: .6rem 1.2rem; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 600;
+  cursor: pointer; transition: background var(--transicion);
+}
+.modal-suspender__btn-confirmar:hover:not(:disabled) { background: var(--negro-museo); border-color: var(--negro-museo); }
+.modal-suspender__btn-confirmar:disabled, .modal-suspender__btn-cancelar:disabled { opacity: .6; cursor: wait; }
+
+/* ---------- Vista cuenta/index.html: ficha curatorial ---------- */
+.cuenta-pagina { max-width: 52rem; margin: 0 auto; padding: 3.5rem 1.25rem 5rem; min-height: 60vh; }
+.cuenta-ficha, .cuenta-aviso {
+  background: var(--blanco); border: 1px solid var(--borde); border-top: 3px solid var(--dorado); border-radius: 0;
+  padding: 2.75rem 2.25rem;
+}
+.cuenta-ficha[hidden], .cuenta-aviso[hidden] { display: none; }
+.cuenta-ficha__kicker { font-size: .7rem; letter-spacing: .35em; text-transform: uppercase; color: var(--dorado-texto); margin-bottom: .9rem; }
+.cuenta-ficha__titulo { font-family: 'Playfair Display', serif; font-size: 2.4rem; line-height: 1.15; color: var(--tinta); }
+.cuenta-ficha__mensaje { min-height: 1.1rem; font-size: .82rem; color: #A31616; margin-bottom: 1rem; }
+.cuenta-ficha__datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
+.cuenta-dato { padding: 1.15rem 0; border-bottom: 1px solid var(--borde); min-width: 0; }
+.cuenta-dato dt {
+  display: flex; align-items: center; gap: .5rem;
+  font-size: .68rem; letter-spacing: .22em; text-transform: uppercase; color: var(--tinta-2); margin-bottom: .45rem;
+}
+.cuenta-dato dt i { color: var(--dorado); font-size: .95rem; }
+.cuenta-dato dd { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--tinta); overflow-wrap: anywhere; }
+.cuenta-ficha__acciones { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; margin-top: 2.5rem; }
+.cuenta-ficha__volver { color: var(--dorado-texto) !important; border-color: var(--dorado-texto) !important; padding: .65rem 1.2rem; font-size: .78rem; }
+.cuenta-ficha__volver:hover { background: var(--dorado-texto) !important; color: #fff !important; }
+.cuenta-ficha__suspender {
+  display: inline-flex; align-items: center; gap: .5rem; padding: .65rem 1.2rem; border-radius: 0;
+  background: transparent; color: #8A5A12; border: 1px solid #B26B00;
+  font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 500; cursor: pointer;
+  transition: background var(--transicion), color var(--transicion);
+}
+.cuenta-ficha__suspender:hover { background: #8A5A12; color: #fff; }
+.cuenta-aviso { text-align: center; }
+.cuenta-aviso i { font-size: 3rem; color: var(--dorado); }
+.cuenta-aviso__titulo { font-family: 'Playfair Display', serif; font-size: 1.9rem; margin: 1rem 0 .6rem; color: var(--tinta); }
+.cuenta-aviso__texto { color: var(--tinta-2); margin-bottom: 1.75rem; }
+
+@media (max-width: 640px) {
+  .cuenta-ficha, .cuenta-aviso { padding: 2rem 1.25rem; }
+  .cuenta-ficha__datos { grid-template-columns: 1fr; }
+  .cuenta-ficha__titulo { font-size: 1.9rem; }
+  .menu-cuenta__tarjeta { width: min(14.5rem, calc(100vw - 2rem)); }
+  .modal-suspender__acciones > * { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-cuenta__tarjeta { animation: none; }
+}
+
+
+
+/* =====================================================================
+   GESTIÓN ADMINISTRATIVA DE EVENTOS Y ARTÍCULOS (solo rol administrador)
+   (eventos/index.html, index.html, eventos/eventos.js y js/catalogo.js)
+   ===================================================================== */
+
+/* Visibilidad estricta por rol: ocultos por defecto, visibles solo con body.es-admin */
+.solo-admin { display: none !important; }
+body.es-admin .solo-admin { display: inline-flex !important; }
+
+/* Botón "+ Nuevo evento" / "+ Nuevo artículo" alineado con el encabezado */
+.btn-admin-nuevo {
+  align-items: center; gap: .5rem; white-space: nowrap;
+  padding: .75rem 1.35rem; font-size: .78rem; letter-spacing: .16em;
+  text-transform: uppercase; font-weight: 600; border-radius: 0;
+}
+
+/* Botón compacto "Editar" junto a "GUARDAR" / "QUITAR" en tarjetas */
+.evento-tarjeta__acciones { gap: .5rem; }
+.btn-guardar-evento { flex: 1; }
+.btn-editar-evento,
+.btn-editar-articulo {
+  align-items: center; justify-content: center;
+  min-width: 2.6rem; padding: .55rem .75rem; border-radius: 0;
+  color: var(--negro-museo) !important; border-color: var(--borde) !important;
+  background: var(--marfil); font-size: .95rem;
+  transition: background-color var(--transicion), color var(--transicion), border-color var(--transicion);
+}
+.btn-editar-evento:hover,
+.btn-editar-articulo:hover {
+  background: var(--negro-museo) !important;
+  border-color: var(--negro-museo) !important;
+  color: var(--dorado) !important;
+}
+
+/* Insignia discreta "OCULTO" en tarjetas desactivadas (publicado = false, solo admin) */
+.insignia-oculto {
+  position: absolute; top: .75rem; right: .75rem; z-index: 2;
+  display: inline-flex; align-items: center; gap: .35rem;
+  background: rgba(15, 15, 15, .88); color: #F5D58E;
+  border: 1px solid var(--dorado); border-radius: 0;
+  padding: .25rem .6rem; font-size: .64rem; font-weight: 600;
+  letter-spacing: .2em; text-transform: uppercase;
+}
+.evento-tarjeta--oculto,
+.tarjeta-pieza--oculto {
+  border-style: dashed; border-color: var(--dorado); opacity: .92;
+}
+
+/* ---------- Modales administrativos (#modalFormEvento / #modalFormArticulo) ---------- */
+.modal-admin {
+  position: fixed; inset: 0; z-index: 85;
+  background: rgba(15, 15, 15, .8);
+  display: none; align-items: center; justify-content: center; padding: 1.25rem;
+}
+.modal-admin.abierto { display: flex; }
+.caja-modal-admin {
+  position: relative; width: 100%; max-width: 44rem; max-height: 90vh; overflow-y: auto;
+  background: var(--blanco); color: var(--tinta);
+  border: 1px solid var(--borde); border-top: 3px solid var(--dorado); border-radius: 0;
+  padding: 2.5rem 2.25rem 2.25rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .4);
+}
+.modal-admin__cerrar { position: absolute; top: 1.25rem; right: 1.25rem; }
+
+.form-admin {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 1.25rem;
+}
+.form-admin__campo { min-width: 0; }
+.form-admin__campo--ancho { grid-column: 1 / -1; }
+.form-admin__previa {
+  margin-top: .65rem; width: 100%; max-height: 11rem; object-fit: cover;
+  border: 1px solid var(--borde); background: var(--negro-museo);
+}
+.form-admin__mensaje { min-height: 1.2rem; font-size: .85rem; color: #A31616; }
+.form-admin__acciones {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .75rem;
+  padding-top: 1rem; border-top: 1px solid var(--borde);
+}
+.form-admin__cancelar {
+  color: var(--tinta) !important; border-color: var(--borde) !important;
+  padding: .65rem 1.2rem; font-size: .78rem;
+}
+.form-admin__cancelar:hover {
+  background: var(--negro-museo) !important; border-color: var(--negro-museo) !important; color: #fff !important;
+}
+.form-admin__desactivar {
+  padding: .65rem 1.15rem; border-radius: 0; cursor: pointer;
+  background: transparent; color: #C0392B; border: 1px solid #C0392B;
+  font-size: .76rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 600;
+  transition: background-color var(--transicion), color var(--transicion);
+}
+.form-admin__desactivar:hover { background: #C0392B; color: #fff; }
+.form-admin__desactivar--reactivar { color: var(--dorado-texto); border-color: var(--dorado); }
+.form-admin__desactivar--reactivar:hover { background: var(--dorado); color: var(--negro-museo); }
+
+@media (max-width: 640px) {
+  .modal-admin { padding: 0; align-items: stretch; }
+  .caja-modal-admin { max-height: 100vh; height: 100%; border: 0; padding: 1.75rem 1.25rem; }
+  .form-admin { grid-template-columns: 1fr; }
+  .form-admin__acciones > * { width: 100%; text-align: center; justify-content: center; }
+  .form-admin__acciones > .flex-1 { display: none; }
+}
+
+
+/* =====================================================================
+   GESTIÓN DE USUARIOS (usuarios/index.html y usuarios/usuarios.js)
+   ===================================================================== */
+
+.usuarios-lista { display: grid; gap: .85rem; }
+.usuario-fila {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 1rem 1.5rem;
+  background: var(--blanco); border: 1px solid var(--borde); border-left: 3px solid var(--dorado); border-radius: 0;
+  padding: 1rem 1.25rem; cursor: pointer;
+  transition: border-color var(--transicion), box-shadow var(--transicion), transform var(--transicion);
+}
+.usuario-fila:hover { border-color: var(--dorado); box-shadow: 0 10px 24px rgba(0, 0, 0, .09); transform: translateY(-2px); }
+.usuario-fila--suspendida { border-left-color: #C0392B; background: #FDFBF9; }
+.usuario-fila--suspendida .usuario-fila__nombre { color: var(--tinta-2); }
+.usuario-fila__nombre { font-family: 'Playfair Display', serif; font-size: 1.15rem; color: var(--tinta); overflow-wrap: anywhere; }
+.usuario-fila__yo { font-family: 'Plus Jakarta Sans', sans-serif; font-size: .7rem; color: var(--dorado-texto); letter-spacing: .1em; }
+.usuario-fila__correo { margin-top: .2rem; font-size: .82rem; color: var(--tinta-2); overflow-wrap: anywhere; }
+.usuario-fila__correo i { color: var(--dorado); }
+.usuario-fila__insignias { display: flex; flex-wrap: wrap; gap: .5rem; }
+.usuario-fila__acciones { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+
+/* Insignias de estado de cuenta */
+.insignia-estado {
+  display: inline-block; padding: .18rem .55rem; border-radius: 0;
+  font-size: .62rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+}
+.insignia-estado--activa { background: #EEF5EC; color: #2F6B2F; border: 1px solid #B9D6B6; }
+.insignia-estado--suspendida { background: #FBECEA; color: #A3281C; border: 1px solid #E4B4AE; }
+
+/* Botones de acción rápida por fila */
+.usuario-accion {
+  display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .85rem; border-radius: 0; cursor: pointer;
+  background: transparent; color: var(--tinta); border: 1px solid var(--borde);
+  font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 600;
+  transition: background-color var(--transicion), color var(--transicion), border-color var(--transicion);
+}
+.usuario-accion:hover { background: var(--negro-museo); border-color: var(--negro-museo); color: var(--dorado); }
+.btn-usuario-estado { color: #A3281C; border-color: #E4B4AE; }
+.btn-usuario-estado:hover { background: #C0392B; border-color: #C0392B; color: #fff; }
+.btn-usuario-estado.usuario-accion--activar { color: var(--dorado-texto); border-color: var(--dorado); }
+.btn-usuario-estado.usuario-accion--activar:hover { background: var(--dorado); border-color: var(--dorado); color: var(--negro-museo); }
+
+/* Selector de rol (pestañas) dentro del modal de detalle */
+.selector-rol { display: inline-flex; border: 1px solid var(--borde); border-radius: 0; }
+.selector-rol__opcion {
+  padding: .65rem 1.25rem; border-radius: 0; cursor: pointer; background: var(--blanco); color: var(--tinta-2); border: 0;
+  font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; font-weight: 600;
+  transition: background-color var(--transicion), color var(--transicion);
+}
+.selector-rol__opcion + .selector-rol__opcion { border-left: 1px solid var(--borde); }
+.selector-rol__opcion:hover { background: var(--marfil); color: var(--tinta); }
+.selector-rol__opcion.activo { background: var(--dorado); color: var(--negro-museo); }
+
+@media (max-width: 860px) {
+  .usuario-fila { grid-template-columns: 1fr; }
+  .usuario-fila__acciones { justify-content: flex-start; }
+}

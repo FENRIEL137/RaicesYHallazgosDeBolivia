@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi cuenta — Raíces y Hallazgos de Bolivia</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <link rel="stylesheet" href="../css/estilos.css">
+</head>
+<!-- data-base-path="../": layout.js usa este prefijo para cargar shared/ y resolver enlaces -->
+<body class="bg-[#FAF8F5]" data-base-path="../">
+
+  <div id="navbar-container"></div>
+
+  <main class="cuenta-pagina">
+
+    <!-- Aviso editorial cuando NO hay sesión iniciada -->
+    <section id="cuentaSinSesion" class="cuenta-aviso" hidden>
+      <i class="bi bi-person-lock" aria-hidden="true"></i>
+      <h1 class="cuenta-aviso__titulo">Inicia sesión para ver tu cuenta</h1>
+      <p class="cuenta-aviso__texto">La ficha de tu cuenta solo está disponible para visitantes registrados del museo.</p>
+      <a href="../login/index.html" class="btn-dorado inline-block">Iniciar sesión</a>
+    </section>
+
+    <!-- Ficha curatorial de la cuenta (visible con sesión) -->
+    <section id="cuentaFicha" class="cuenta-ficha" aria-labelledby="tituloCuenta" hidden>
+      <header class="cuenta-ficha__encabezado">
+        <p class="cuenta-ficha__kicker">Ficha del visitante</p>
+        <h1 id="tituloCuenta" class="cuenta-ficha__titulo">Información de la cuenta</h1>
+        <div class="linea-dorada my-5"></div>
+      </header>
+
+      <p id="mensajeCuenta" class="cuenta-ficha__mensaje" role="status" aria-live="polite"></p>
+
+      <dl class="cuenta-ficha__datos">
+        <div class="cuenta-dato">
+          <dt><i class="bi bi-person" aria-hidden="true"></i> Nombre de usuario</dt>
+          <dd id="cuentaNombre">—</dd>
+        </div>
+        <div class="cuenta-dato">
+          <dt><i class="bi bi-envelope" aria-hidden="true"></i> Correo electrónico</dt>
+          <dd id="cuentaEmail">—</dd>
+        </div>
+        <div class="cuenta-dato">
+          <dt><i class="bi bi-calendar-check" aria-hidden="true"></i> Cuenta creada el</dt>
+          <dd id="cuentaCreada">—</dd>
+        </div>
+        <div class="cuenta-dato">
+          <dt><i class="bi bi-bookmark-star" aria-hidden="true"></i> Artículos guardados</dt>
+          <dd id="cuentaArticulos">—</dd>
+        </div>
+        <div class="cuenta-dato">
+          <dt><i class="bi bi-calendar-event" aria-hidden="true"></i> Eventos guardados</dt>
+          <dd id="cuentaEventos">—</dd>
+        </div>
+        <div class="cuenta-dato">
+          <dt><i class="bi bi-chat-quote" aria-hidden="true"></i> Comentarios realizados</dt>
+          <dd id="cuentaComentarios">—</dd>
+        </div>
+      </dl>
+
+      <div class="cuenta-ficha__acciones">
+        <a href="../recorrido/index.html" class="btn-contorno cuenta-ficha__volver"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a Mi Recorrido</a>
+        <!-- El modal #modalSuspenderCuenta lo inyecta y gestiona login/auth.js -->
+        <button type="button" class="cuenta-ficha__suspender" data-accion="suspender-cuenta">
+          <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Suspender cuenta
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <div id="footer-container"></div>
+
+  <!-- Scripts en el orden obligatorio: Supabase -> auth (sesión y modal) -> página -> layout -->
+  <script src="../js/supabase-config.js"></script>
+  <script src="../login/auth.js"></script>
+  <script src="cuenta.js"></script>
+  <script src="../js/paginas-preferencias.js"></script>
+  <script src="../shared/layout.js"></script>
+</body>
+</html>

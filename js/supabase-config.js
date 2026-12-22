@@ -99,10 +99,12 @@ async function supabaseInsertar(tabla, datos) {
  * Consulta los artículos publicados junto con su categoría, autor,
  * imágenes y etiquetas, devolviendo un formato listo para la galería.
  */
-async function obtenerArticulosSupabase() {
+async function obtenerArticulosSupabase(incluirOcultos) {
+  // Visitantes y usuarios: solo publicados. Administradores: también los desactivados (publicado = false)
   const query =
     "select=*,categories(nombre,slug),users(nombre),article_images(id,url,alt_text,es_principal,orden),article_tags(tags(id,nombre,slug))" +
-    "&publicado=eq.true&deleted_at=is.null&order=id.asc";
+    (incluirOcultos === true ? "" : "&publicado=eq.true") +
+    "&deleted_at=is.null&order=id.asc";
 
   const filas = await supabaseConsultar("articles", query);
 
@@ -160,7 +162,10 @@ async function obtenerArticulosPorIdsSupabase(ids) {
 async function obtenerArticuloPorIdSupabase(id) {
   const query =
     "select=*,categories(nombre,slug),users(nombre),article_images(id,url,alt_text,es_principal,orden),article_tags(tags(id,nombre,slug))" +
-    "&id=eq." + encodeURIComponent(id) + "&publicado=eq.true&deleted_at=is.null";
+    "&id=eq." + encodeURIComponent(id) +
+    // Un administrador activo puede abrir también artículos desactivados
+    (typeof esAdminActivo === "function" && esAdminActivo() ? "" : "&publicado=eq.true") +
+    "&deleted_at=is.null";
 
   const filas = await supabaseConsultar("articles", query);
   if (filas.length === 0) {
@@ -259,10 +264,11 @@ async function obtenerUsuariosSupabase() {
  * obtenerEventosSupabase()
  * Devuelve los eventos culturales publicados de Bolivia ordenados por fecha_inicio.
  */
-async function obtenerEventosSupabase() {
+async function obtenerEventosSupabase(incluirOcultos) {
+  // Visitantes y usuarios: solo publicados. Administradores: también los desactivados
   return await supabaseConsultar(
     "events",
-    "select=*&publicado=eq.true&order=fecha_inicio.asc"
+    "select=*" + (incluirOcultos === true ? "" : "&publicado=eq.true") + "&order=fecha_inicio.asc"
   );
 }
 
@@ -389,4 +395,222 @@ async function guardarPreferenciasUsuarioSupabase(userId, preferencias) {
     localStorage.setItem(claveLocal, JSON.stringify(registroCompleto));
     return { origen: "localStorage", datos: registroCompleto };
   }
+}
+
+
+/* =====================================================================
+   HELPERS — REGISTRO, CUENTA Y SUSPENSIÓN DE USUARIOS
+   (registro/registro.js, cuenta/cuenta.js y login/auth.js)
+   ===================================================================== */
+
+/**
+ * supabaseActualizar(tabla, filtro, datos)
+ * Ejecuta un PATCH sobre las filas que cumplan `filtro` (ej. "id=eq.5") y
+ * devuelve las filas actualizadas. Con RLS, si la política no permite la
+ * operación, devuelve [] o lanza error HTTP.
+ */
+async function supabaseActualizar(tabla, filtro, datos) {
+  const url = SUPABASE_URL + "/rest/v1/" + tabla + "?" + filtro;
+
+  const respuesta = await fetch(url, {
+    method: "PATCH",
+    headers: construirHeadersSupabase(true),
+    body: JSON.stringify(datos)
+  });
+
+  if (!respuesta.ok) {
+    throw new Error("Error al actualizar " + tabla + " (HTTP " + respuesta.status + ")");
+  }
+
+  return await respuesta.json();
+}
+
+/**
+ * obtenerUsuarioPorIdSupabase(id)
+ * Devuelve los datos públicos de la cuenta (sin password_hash) o null.
+ */
+async function obtenerUsuarioPorIdSupabase(id) {
+  const filas = await supabaseConsultar(
+    "users",
+    "select=id,nombre,email,rol,activo,created_at&id=eq." + encodeURIComponent(id) + "&limit=1"
+  );
+  return filas.length > 0 ? filas[0] : null;
+}
+
+/**
+ * contarComentariosUsuarioSupabase(userId)
+ * Cuenta los comentarios visibles del usuario en `comments` usando el
+ * encabezado Content-Range (Prefer: count=exact) sin descargar las filas.
+ * Nota: RLS solo expone los comentarios con estado "aprobado".
+ */
+async function contarComentariosUsuarioSupabase(userId) {
+  const url = SUPABASE_URL + "/rest/v1/comments?select=id&user_id=eq." + encodeURIComponent(userId);
+  const headers = construirHeadersSupabase(false);
+  headers.Prefer = "count=exact";
+  headers.Range = "0-0";
+
+  const respuesta = await fetch(url, { method: "GET", headers: headers });
+  if (!respuesta.ok) {
+    throw new Error("Error al contar comentarios (HTTP " + respuesta.status + ")");
+  }
+
+  // Content-Range tiene la forma "0-0/12" (o "*/0" si no hay filas)
+  const rango = respuesta.headers.get("Content-Range") || "";
+  const total = parseInt(rango.split("/")[1], 10);
+  return Number.isFinite(total) ? total : 0;
+}
+
+/**
+ * registrarUsuarioSupabase(datos)
+ * Inserta el nuevo usuario (rol "usuario", activo true) en `users` y crea su
+ * fila inicial en `user_preferences`. Devuelve la fila creada de `users`.
+ */
+async function registrarUsuarioSupabase(datos) {
+  const creadas = await supabaseInsertar("users", {
+    nombre: datos.nombre,
+    email: datos.email,
+    password_hash: datos.password,
+    rol: "usuario",
+    activo: true
+  });
+  const usuario = Array.isArray(creadas) ? creadas[0] : creadas;
+
+  // Preferencias iniciales: si fallan no se cancela el registro (la cuenta ya existe)
+  try {
+    await supabaseInsertar("user_preferences", {
+      user_id: usuario.id,
+      idioma: "es",
+      recibir_newsletter: false
+    });
+  } catch (error) {
+    console.warn("supabase-config.js: no se pudo crear user_preferences inicial.", error);
+  }
+
+  return usuario;
+}
+
+/**
+ * suspenderUsuarioSupabase(userId)
+ * Marca la cuenta como suspendida (activo = false). Devuelve true si la fila
+ * fue actualizada.
+ */
+async function suspenderUsuarioSupabase(userId) {
+  const filas = await supabaseActualizar("users", "id=eq." + encodeURIComponent(userId), { activo: false });
+  return Array.isArray(filas) && filas.length > 0;
+}
+
+
+/* =====================================================================
+   HELPERS — GESTIÓN ADMINISTRATIVA DE EVENTOS Y ARTÍCULOS
+   (eventos/eventos.js y js/catalogo.js; solo se invocan con rol administrador)
+   ===================================================================== */
+
+/**
+ * generarSlugAdmin(texto)
+ * Convierte un título en un slug: minúsculas, sin tildes, sin símbolos y con guiones.
+ * Ej.: "Feria de la Alasita 2027" -> "feria-de-la-alasita-2027"
+ */
+function generarSlugAdmin(texto) {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
+/**
+ * esUrlImagenValidaAdmin(url)
+ * Devuelve true si el texto es una URL http(s) bien formada.
+ */
+function esUrlImagenValidaAdmin(url) {
+  try {
+    const u = new URL(String(url || "").trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch (error) {
+    return false;
+  }
+}
+
+/**
+ * esErrorDuplicadoSupabase(error)
+ * Los helpers lanzan "(HTTP 409)" cuando se viola una restricción UNIQUE (slug repetido).
+ */
+function esErrorDuplicadoSupabase(error) {
+  return Boolean(error && /HTTP 409/.test(String(error.message || "")));
+}
+
+/**
+ * guardarEventoSupabase(id, datos)
+ * INSERT en `events` si id es null; UPDATE si se edita. Devuelve la fila resultante.
+ */
+async function guardarEventoSupabase(id, datos) {
+  if (id === null || id === undefined) {
+    const creadas = await supabaseInsertar("events", datos);
+    return Array.isArray(creadas) ? creadas[0] : creadas;
+  }
+  const filas = await supabaseActualizar("events", "id=eq." + encodeURIComponent(id), datos);
+  if (!Array.isArray(filas) || filas.length === 0) {
+    throw new Error("No se actualizó ningún evento (HTTP 0)");
+  }
+  return filas[0];
+}
+
+/**
+ * cambiarPublicadoEventoSupabase(id, publicado)
+ * UPDATE events SET publicado = <bool> WHERE id = <id> (desactivar / reactivar).
+ */
+async function cambiarPublicadoEventoSupabase(id, publicado) {
+  const filas = await supabaseActualizar("events", "id=eq." + encodeURIComponent(id), { publicado: Boolean(publicado) });
+  return Array.isArray(filas) && filas.length > 0;
+}
+
+/**
+ * guardarArticuloSupabase(id, datos, imagenUrl, altTexto)
+ * INSERT/UPDATE en `articles` y crea/actualiza su imagen principal en
+ * `article_images` (es_principal = true). Devuelve la fila de `articles`.
+ */
+async function guardarArticuloSupabase(id, datos, imagenUrl, altTexto) {
+  let articulo;
+  if (id === null || id === undefined) {
+    const creadas = await supabaseInsertar("articles", datos);
+    articulo = Array.isArray(creadas) ? creadas[0] : creadas;
+  } else {
+    const filas = await supabaseActualizar("articles", "id=eq." + encodeURIComponent(id), datos);
+    if (!Array.isArray(filas) || filas.length === 0) {
+      throw new Error("No se actualizó ningún artículo (HTTP 0)");
+    }
+    articulo = filas[0];
+  }
+
+  // Imagen principal: se actualiza la existente o se inserta una nueva
+  if (imagenUrl) {
+    const existentes = await supabaseConsultar(
+      "article_images",
+      "select=id&article_id=eq." + encodeURIComponent(articulo.id) + "&es_principal=eq.true&limit=1"
+    );
+    if (existentes.length > 0) {
+      await supabaseActualizar("article_images", "id=eq." + existentes[0].id, { url: imagenUrl, alt_text: altTexto });
+    } else {
+      await supabaseInsertar("article_images", {
+        article_id: articulo.id,
+        url: imagenUrl,
+        alt_text: altTexto,
+        es_principal: true,
+        orden: 1
+      });
+    }
+  }
+
+  return articulo;
+}
+
+/**
+ * cambiarPublicadoArticuloSupabase(id, publicado)
+ * UPDATE articles SET publicado = <bool> WHERE id = <id> (desactivar / reactivar).
+ */
+async function cambiarPublicadoArticuloSupabase(id, publicado) {
+  const filas = await supabaseActualizar("articles", "id=eq." + encodeURIComponent(id), { publicado: Boolean(publicado) });
+  return Array.isArray(filas) && filas.length > 0;
 }

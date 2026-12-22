@@ -54,6 +54,29 @@ function leerSesionGuardada() {
 }
 
 /**
+ * esAdminActivo()
+ * Devuelve true SOLO si existe una sesión en localStorage ("sesion_raices")
+ * y su rol es "administrador". Es el único criterio para mostrar los botones
+ * de gestión (nuevo / editar / desactivar) y los registros no publicados.
+ */
+function esAdminActivo() {
+  const sesion = leerSesionGuardada();
+  return Boolean(sesion && sesion.rol === "administrador");
+}
+
+/**
+ * actualizarVisibilidadAdmin()
+ * Activa o desactiva la clase .es-admin en <body>. El CSS muestra los
+ * elementos .solo-admin únicamente cuando esa clase existe, por lo que los
+ * botones de administración aparecen/desaparecen al instante (login o logout).
+ */
+function actualizarVisibilidadAdmin() {
+  if (document.body) {
+    $(document.body).toggleClass("es-admin", esAdminActivo());
+  }
+}
+
+/**
  * mostrarMensajeLogin(texto, esExito)
  * Muestra mensajes de validación, cuenta suspendida o bienvenida dentro
  * de #mensajeLogin con animación jQuery .fadeIn().
@@ -147,7 +170,7 @@ async function manejarSubmitLogin(event) {
   }
 
   // Validación 2: exigir una contraseña de mínimo 6 caracteres
-  if (password.length < 6) {
+  if (!esPasswordValidaAuth(password)) {
     mostrarMensajeLogin("La contraseña debe tener al menos 6 caracteres.", false);
     return;
   }
@@ -284,6 +307,11 @@ function cerrarSesionUsuario() {
   localStorage.removeItem(CLAVE_SESION_AUTH);
   verificarSesionUI();
 
+  // Ocultamos de inmediato los botones de administración y avisamos a las vistas
+  // (catalogo.js / eventos.js) para que retiren los registros no publicados
+  actualizarVisibilidadAdmin();
+  document.dispatchEvent(new Event("sesion:cerrada"));
+
   // Reiniciamos el contador de Mi Recorrido Cultural a 0 al cerrar sesión
   $("#contadorRecorrido").text(0);
 
@@ -300,21 +328,17 @@ function cerrarSesionUsuario() {
     aplicarPreferenciasEnLayout();
   }
 
-  // Si existe la alerta flotante del museo, informamos el cierre de sesión
-  if ($("#alertaSistema").length > 0) {
-    $("#alertaSistema")
-      .stop(true, true)
-      .text("Has cerrado sesión correctamente.")
-      .fadeIn(250)
-      .delay(2200)
-      .fadeOut(400);
-  }
+  // Redirigimos a la página principal (la ruta base funciona desde cualquier subcarpeta)
+  window.location.href = obtenerRutaBaseAuth() + "index.html";
 }
 
 /**
  * verificarSesionUI()
  * Lee "sesion_raices" desde localStorage y actualiza:
- *  - #zonaSesionUsuario en el header (perfil + insignia de rol + salir, o botón de ingreso).
+ *  - #zonaSesionUsuario en el navbar:
+ *      * Sin sesión: enlace "INGRESAR" con ícono bi-person hacia login/index.html.
+ *      * Con sesión: botón desplegable "CUENTA" con bi-person + bi-chevron-down
+ *        y tarjeta flotante #tarjetaMenuCuenta ("Mi cuenta" y "Cerrar sesión").
  *  - #formComentarioModal dentro del modal (visible con sesión, oculto con enlace a login si no).
  */
 function verificarSesionUI() {
@@ -326,58 +350,61 @@ function verificarSesionUI() {
   const sesion = leerSesionGuardada();
   const $zonaSesion = $("#zonaSesionUsuario");
   const $formComentario = $("#formComentarioModal");
+  const rutaBase = obtenerRutaBaseAuth();
 
   // Eliminamos cualquier aviso previo de login en comentarios para evitar duplicados
   $("#avisoLoginComentario").remove();
 
-  if (sesion) {
-    // --- USUARIO AUTENTICADO ---
-    // Insignia visual diferenciada por rol:
-    // - administrador: dorado Louvre (#C5A059) con texto negro museo
-    // - usuario: marfil discreto (#FAF8F5) con borde sutil
-    const esAdmin = sesion.rol === "administrador";
-    const textoRol = esAdmin ? "ADMINISTRADOR" : "USUARIO";
-    const clasesInsigniaRol = esAdmin
-      ? "bg-[#C5A059] text-[#0F0F0F] border border-[#C5A059]"
-      : "bg-[#FAF8F5] text-[#1A1A1A] border border-[#E5E0D8]";
+  // Sincronizamos los controles exclusivos del administrador (clase .es-admin en <body>)
+  actualizarVisibilidadAdmin();
 
-    const htmlPerfil =
-      '<div class="flex items-center gap-3 flex-wrap justify-end">' +
-        '<div class="flex items-center gap-2 text-right">' +
-          '<i class="bi bi-person-circle text-[#C5A059] text-base" aria-hidden="true"></i>' +
-          '<span class="text-white font-medium text-xs md:text-sm">' + sesion.nombre + "</span>" +
-          '<span class="' + clasesInsigniaRol + ' text-[10px] uppercase tracking-widest font-semibold px-2 py-0.5">' +
-            textoRol +
-          "</span>" +
-        "</div>" +
-        '<button id="btnCerrarSesion" type="button" class="btn-contorno !py-1 !px-3 text-xs">' +
-          '<i class="bi bi-box-arrow-right" aria-hidden="true"></i> Salir' +
+  if (sesion) {
+    // --- USUARIO AUTENTICADO: botón "CUENTA" + menú desplegable ---
+    const urlCuenta = rutaBase + "cuenta/index.html";
+    const urlUsuarios = rutaBase + "usuarios/index.html";
+
+    // "Gestionar usuarios": se renderiza SOLO si la sesión activa tiene rol "administrador"
+    const htmlOpcionUsuarios = esAdminActivo()
+      ? '<a href="' + urlUsuarios + '" class="menu-cuenta__opcion menu-cuenta__opcion--cuenta" role="menuitem">' +
+          '<i class="bi bi-people" aria-hidden="true"></i>' +
+          '<span>Gestionar usuarios</span>' +
+        "</a>"
+      : "";
+
+    const htmlMenuCuenta =
+      '<div class="menu-cuenta">' +
+        '<button id="btnMenuCuenta" type="button" class="nav-rapido menu-cuenta__trigger" aria-haspopup="true" aria-expanded="false" aria-controls="tarjetaMenuCuenta" aria-label="Abrir menú de cuenta">' +
+          '<i class="bi bi-person" aria-hidden="true"></i>' +
+          '<span class="nav-rapido__texto">Cuenta</span>' +
+          '<i class="bi bi-chevron-down menu-cuenta__flecha" aria-hidden="true"></i>' +
         "</button>" +
+        '<div id="tarjetaMenuCuenta" class="menu-cuenta__tarjeta" role="menu" aria-label="Opciones de cuenta">' +
+          '<a href="' + urlCuenta + '" class="menu-cuenta__opcion menu-cuenta__opcion--cuenta" role="menuitem">' +
+            '<i class="bi bi-person-gear" aria-hidden="true"></i>' +
+            '<span>Mi cuenta</span>' +
+          "</a>" +
+          htmlOpcionUsuarios +
+          '<button id="btnCerrarSesion" type="button" class="menu-cuenta__opcion menu-cuenta__opcion--salir" role="menuitem">' +
+            '<i class="bi bi-box-arrow-right" aria-hidden="true"></i>' +
+            '<span>Cerrar sesión</span>' +
+          "</button>" +
+        "</div>" +
       "</div>";
 
-    $zonaSesion.html(htmlPerfil);
+    $zonaSesion.html(htmlMenuCuenta);
 
     // Mostramos el formulario de comentarios del modal
     if ($formComentario.length > 0) {
       $formComentario.show();
     }
-
-    // Registramos el evento click nativo en #btnCerrarSesion
-    const btnCerrarSesion = document.getElementById("btnCerrarSesion");
-    if (btnCerrarSesion) {
-      btnCerrarSesion.addEventListener("click", cerrarSesionUsuario);
-    }
   } else {
-    // --- VISITANTE SIN SESIÓN ---
-    // Calculamos la ruta base para enlazar correctamente a login/index.html desde raíz o subcarpetas
-    const rutaBase = obtenerRutaBaseAuth();
+    // --- VISITANTE SIN SESIÓN: enlace "INGRESAR" hacia login/index.html ---
     const urlLogin = rutaBase + "login/index.html";
 
-    // Mostramos el botón de acceso hacia login/index.html
     const htmlAcceso =
-      '<a href="' + urlLogin + '" class="btn-contorno inline-flex items-center gap-2">' +
-        '<i class="bi bi-person"></i>' +
-        '<span>Acceso Curatorial / Iniciar Sesión</span>' +
+      '<a href="' + urlLogin + '" class="nav-rapido" aria-label="Iniciar sesión">' +
+        '<i class="bi bi-person" aria-hidden="true"></i>' +
+        '<span class="nav-rapido__texto">Ingresar</span>' +
       "</a>";
 
     $zonaSesion.html(htmlAcceso);
@@ -398,10 +425,271 @@ function verificarSesionUI() {
 }
 
 /* =====================================================================
+   3. REGLAS DE VALIDACIÓN COMPARTIDAS (login y registro/registro.js)
+   ===================================================================== */
+
+// Longitud mínima de contraseña y formato de correo (fuente única)
+const PASSWORD_MINIMA_AUTH = 6;
+const REGEX_CORREO_AUTH = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/**
+ * esCorreoValidoAuth(email)
+ * Devuelve true si el texto tiene un formato de correo electrónico válido.
+ */
+function esCorreoValidoAuth(email) {
+  return REGEX_CORREO_AUTH.test(String(email || "").trim());
+}
+
+/**
+ * esPasswordValidaAuth(password)
+ * Devuelve true si la contraseña alcanza la longitud mínima exigida.
+ */
+function esPasswordValidaAuth(password) {
+  return String(password || "").length >= PASSWORD_MINIMA_AUTH;
+}
+
+/**
+ * escaparHtmlAuth(texto)
+ * Escapa caracteres especiales antes de insertar texto del usuario con .html().
+ */
+function escaparHtmlAuth(texto) {
+  return String(texto === undefined || texto === null ? "" : texto)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/* =====================================================================
+   4. MENÚ DESPLEGABLE DE CUENTA (navbar) Y MODAL DE SUSPENSIÓN
+   ===================================================================== */
+
+// Elemento que tenía el foco antes de abrir el modal (para devolverlo al cerrar)
+let elementoFocoPrevioSuspension = null;
+
+/**
+ * cerrarMenuCuenta()
+ * Oculta la tarjeta flotante con .fadeOut() y actualiza aria-expanded.
+ */
+function cerrarMenuCuenta() {
+  const $tarjeta = $("#tarjetaMenuCuenta");
+  if ($tarjeta.length === 0 || !$tarjeta.is(":visible")) {
+    return;
+  }
+  $tarjeta.stop(true, true).fadeOut(150);
+  $("#btnMenuCuenta").attr("aria-expanded", "false");
+}
+
+/**
+ * alternarMenuCuenta()
+ * Muestra u oculta la tarjeta flotante #tarjetaMenuCuenta con .fadeToggle()
+ * y sincroniza aria-expanded para rotar la flecha bi-chevron-down.
+ */
+function alternarMenuCuenta() {
+  const $tarjeta = $("#tarjetaMenuCuenta");
+  if ($tarjeta.length === 0) {
+    return;
+  }
+  const seAbrira = !$tarjeta.is(":visible");
+  $tarjeta.stop(true, true).fadeToggle(180);
+  $("#btnMenuCuenta").attr("aria-expanded", seAbrira ? "true" : "false");
+}
+
+/**
+ * inyectarModalSuspenderCuenta()
+ * Crea (una sola vez) el modal global #modalSuspenderCuenta con segunda
+ * confirmación. Fondo oscuro translúcido, bordes rectos y acento dorado.
+ */
+function inyectarModalSuspenderCuenta() {
+  if (document.getElementById("modalSuspenderCuenta")) {
+    return;
+  }
+
+  const modalHTML =
+    '<div id="modalSuspenderCuenta" class="modal-pagina modal-suspender" role="alertdialog" aria-modal="true" aria-labelledby="tituloSuspension" aria-describedby="textoSuspension">' +
+      '<div class="caja-modal-pagina modal-suspender__caja">' +
+        '<p class="modal-pagina__kicker"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Acción irreversible</p>' +
+        '<h2 id="tituloSuspension" class="modal-pagina__titulo">¿Suspender tu cuenta?</h2>' +
+        '<div class="linea-dorada my-5"></div>' +
+        '<div id="textoSuspension" class="modal-pagina__contenido">' +
+          "<p>Si suspendes tu cuenta <strong>ya no podrás volver a iniciar sesión</strong> con este correo.</p>" +
+          "<p>Además, <strong>perderás los datos asociados a la cuenta</strong>: tu Mi Recorrido Cultural (artículos y eventos guardados) y tus preferencias.</p>" +
+          "<p>Esta decisión requiere una segunda confirmación.</p>" +
+        "</div>" +
+        '<p id="mensajeSuspension" class="modal-suspender__mensaje" role="alert" aria-live="assertive"></p>' +
+        '<div class="modal-suspender__acciones">' +
+          '<button id="btnCancelarSuspension" type="button" class="btn-contorno modal-suspender__btn-cancelar">Cancelar</button>' +
+          '<button id="btnConfirmarSuspension" type="button" class="modal-suspender__btn-confirmar">Confirmar suspensión</button>' +
+        "</div>" +
+      "</div>" +
+    "</div>";
+
+  $("body").append(modalHTML);
+}
+
+/**
+ * abrirModalSuspender()
+ * Cierra el menú de cuenta y abre el modal de confirmación con .fadeIn().
+ */
+function abrirModalSuspender() {
+  if (!leerSesionGuardada()) {
+    return;
+  }
+  inyectarModalSuspenderCuenta();
+  cerrarMenuCuenta();
+
+  elementoFocoPrevioSuspension = document.activeElement;
+  $("#mensajeSuspension").text("");
+  $("#btnConfirmarSuspension").prop("disabled", false).text("Confirmar suspensión");
+  $("#btnCancelarSuspension").prop("disabled", false);
+
+  $("#modalSuspenderCuenta").addClass("abierto").css("display", "flex").hide().fadeIn(220);
+  // Foco inicial en la opción segura (Cancelar)
+  const btnCancelar = document.getElementById("btnCancelarSuspension");
+  if (btnCancelar) {
+    btnCancelar.focus();
+  }
+}
+
+/**
+ * cerrarModalSuspender()
+ * Cierra el modal sin hacer cambios y devuelve el foco al elemento previo.
+ */
+function cerrarModalSuspender() {
+  const $modal = $("#modalSuspenderCuenta");
+  if ($modal.length === 0 || !$modal.hasClass("abierto")) {
+    return;
+  }
+  $modal.stop(true, true).fadeOut(180, function () {
+    $(this).removeClass("abierto");
+  });
+  if (elementoFocoPrevioSuspension && typeof elementoFocoPrevioSuspension.focus === "function") {
+    elementoFocoPrevioSuspension.focus();
+  }
+}
+
+/**
+ * confirmarSuspensionCuenta()
+ * Pone activo = false en `users`, borra los datos locales del usuario y la
+ * sesión, informa con un mensaje breve y redirige a index.html.
+ */
+async function confirmarSuspensionCuenta() {
+  const sesion = leerSesionGuardada();
+  if (!sesion || !sesion.id) {
+    cerrarModalSuspender();
+    return;
+  }
+
+  const $btnConfirmar = $("#btnConfirmarSuspension");
+  $btnConfirmar.prop("disabled", true).text("Suspendiendo...");
+  $("#btnCancelarSuspension").prop("disabled", true);
+
+  let actualizado = false;
+  try {
+    actualizado = await suspenderUsuarioSupabase(sesion.id);
+  } catch (error) {
+    console.error("auth.js: error al suspender la cuenta", error);
+  }
+
+  if (!actualizado) {
+    $("#mensajeSuspension")
+      .removeClass("modal-suspender__mensaje--exito")
+      .stop(true, true).hide()
+      .text("No se pudo suspender la cuenta. Revisa tu conexión e inténtalo de nuevo.")
+      .fadeIn(200);
+    $btnConfirmar.prop("disabled", false).text("Confirmar suspensión");
+    $("#btnCancelarSuspension").prop("disabled", false);
+    return;
+  }
+
+  // Borramos los datos locales asociados a la cuenta y la sesión
+  localStorage.removeItem("mi_recorrido_bolivia_" + sesion.id);
+  localStorage.removeItem("mi_recorrido_eventos_" + sesion.id);
+  localStorage.removeItem("mi_recorrido_notas_" + sesion.id);
+  localStorage.removeItem("preferencias_raices_" + sesion.id);
+  localStorage.removeItem(CLAVE_SESION_AUTH);
+  $("#contadorRecorrido").text(0);
+
+  $("#mensajeSuspension")
+    .addClass("modal-suspender__mensaje--exito")
+    .stop(true, true).hide()
+    .text("Tu cuenta fue suspendida. Te redirigimos a la página principal...")
+    .fadeIn(200);
+  $btnConfirmar.text("Cuenta suspendida");
+
+  setTimeout(function () {
+    window.location.href = obtenerRutaBaseAuth() + "index.html";
+  }, 1800);
+}
+
+/**
+ * registrarEventosCuenta()
+ * Eventos nativos delegados en document (sobreviven a la inyección dinámica
+ * del navbar por shared/layout.js): abrir/cerrar menú, cerrar sesión, clic
+ * fuera, tecla Escape y modal de suspensión.
+ */
+function registrarEventosCuenta() {
+  document.addEventListener("click", function (event) {
+    const objetivo = event.target;
+
+    // Botón "CUENTA": alterna el menú desplegable
+    if (objetivo.closest("#btnMenuCuenta")) {
+      alternarMenuCuenta();
+      return;
+    }
+
+    // Opción "Cerrar sesión" dentro del menú desplegable
+    if (objetivo.closest("#btnCerrarSesion")) {
+      cerrarMenuCuenta();
+      cerrarSesionUsuario();
+      return;
+    }
+
+    // Botones "Suspender cuenta" (en cuenta/index.html u otras vistas)
+    if (objetivo.closest('[data-accion="suspender-cuenta"]')) {
+      abrirModalSuspender();
+      return;
+    }
+
+    // Botones y fondo del modal de suspensión
+    if (objetivo.closest("#btnConfirmarSuspension")) {
+      confirmarSuspensionCuenta();
+      return;
+    }
+    if (objetivo.closest("#btnCancelarSuspension") || objetivo.id === "modalSuspenderCuenta") {
+      cerrarModalSuspender();
+      return;
+    }
+
+    // Clic fuera de la tarjeta: se cierra el menú desplegable
+    if (!objetivo.closest("#tarjetaMenuCuenta")) {
+      cerrarMenuCuenta();
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      cerrarMenuCuenta();
+      cerrarModalSuspender();
+    }
+  });
+}
+
+// Registramos los eventos delegados una sola vez al cargar auth.js
+registrarEventosCuenta();
+
+/* =====================================================================
    INICIALIZACIÓN AL CARGAR EL DOM (DOMContentLoaded)
    ===================================================================== */
 
 document.addEventListener("DOMContentLoaded", function () {
+  // 0) Modal global de suspensión de cuenta (disponible en toda vista con auth.js)
+  inyectarModalSuspenderCuenta();
+
+  // 0b) Controles de administración visibles solo para rol "administrador"
+  actualizarVisibilidadAdmin();
+
   // 1) Si estamos en login/index.html (existe #formLogin), activamos eventos de acceso
   const formLogin = document.getElementById("formLogin");
   if (formLogin) {

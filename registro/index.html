@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crear cuenta — Raíces y Hallazgos de Bolivia</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <link rel="stylesheet" href="../css/estilos.css">
+</head>
+<!-- data-base-path="../": auth.js y registro.js usan este prefijo para redirigir a ../login/index.html -->
+<body class="min-h-screen bg-[#FAF8F5]" data-base-path="../">
+
+  <!-- Enlace de salto para usuarios de teclado/lector de pantalla -->
+  <a href="#formRegistro" class="enlace-salto">Saltar al formulario de registro</a>
+
+  <!-- Pantalla dividida: izquierda imagen editorial, derecha formulario -->
+  <div class="grid lg:grid-cols-[1.05fr_1fr] min-h-screen">
+
+    <!-- ===== LADO IZQUIERDO: fotografía patrimonial + superposición editorial ===== -->
+    <section class="login-portada hidden lg:flex" aria-label="Imagen editorial: Puerta del Sol de Tiwanaku">
+      <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Slune%C4%8Dn%C3%AD_br%C3%A1na_-_Puerta_del_Sol%2C_Tiwanaku_-_panoramio_%281%29.jpg/1280px-Slune%C4%8Dn%C3%AD_br%C3%A1na_-_Puerta_del_Sol%2C_Tiwanaku_-_panoramio_%281%29.jpg"
+           alt="Puerta del Sol de Tiwanaku, La Paz, Bolivia"
+           class="login-portada__img"
+           onerror="this.style.display='none'">
+      <div class="login-portada__velo"></div>
+
+      <a href="../index.html" class="login-portada__marca" aria-label="Raíces y Hallazgos de Bolivia — ir al inicio">Raíces <span>&amp;</span> Hallazgos</a>
+
+      <div class="login-portada__texto">
+        <div class="linea-dorada mb-6"></div>
+        <blockquote class="login-portada__cita">
+          «Cada visitante que se suma ayuda a que la memoria de un pueblo siga viva.»
+        </blockquote>
+        <p class="login-portada__pie">
+          Puerta del Sol &middot; Tiwanaku, La Paz
+        </p>
+      </div>
+    </section>
+
+    <!-- ===== LADO DERECHO: formulario sobre marfil ===== -->
+    <section class="login-panel" role="main" aria-labelledby="tituloRegistro">
+      <div class="login-panel__interior">
+
+        <a href="../index.html" class="login-volver"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a la galería</a>
+
+        <header class="login-encabezado">
+          <p class="login-encabezado__kicker">Nuevo visitante</p>
+          <h1 id="tituloRegistro" class="login-encabezado__titulo">Crear cuenta</h1>
+          <div class="linea-dorada my-5"></div>
+          <p class="login-encabezado__texto">Regístrate para guardar tu recorrido cultural y comentar los hallazgos del museo.</p>
+        </header>
+
+        <!-- Formulario de registro (la validación la hace registro/registro.js contra Supabase) -->
+        <form id="formRegistro" class="login-formulario" novalidate aria-labelledby="tituloRegistro">
+          <div class="login-campo">
+            <label for="regNombre" class="login-etiqueta">Nombre completo / de usuario</label>
+            <input id="regNombre" type="text" autocomplete="name" required aria-required="true" aria-describedby="mensajeRegistro" class="input-login" placeholder="Tu nombre" maxlength="80">
+          </div>
+
+          <div class="login-campo">
+            <label for="regEmail" class="login-etiqueta">Correo electrónico</label>
+            <input id="regEmail" type="email" autocomplete="email" required aria-required="true" aria-describedby="mensajeRegistro" class="input-login" placeholder="nombre@correo.com" maxlength="120">
+          </div>
+
+          <div class="login-campo">
+            <label for="regPassword" class="login-etiqueta">Contraseña</label>
+            <div class="relative">
+              <input id="regPassword" type="password" autocomplete="new-password" required aria-required="true" aria-describedby="mensajeRegistro" class="input-login !pr-12" placeholder="Mínimo 6 caracteres">
+              <button type="button" class="btn-ojo" data-toggle-password="regPassword" aria-label="Mostrar contraseña" aria-pressed="false" aria-controls="regPassword">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="login-campo">
+            <label for="regPasswordConfirm" class="login-etiqueta">Confirmar contraseña</label>
+            <div class="relative">
+              <input id="regPasswordConfirm" type="password" autocomplete="new-password" required aria-required="true" aria-describedby="mensajeRegistro" class="input-login !pr-12" placeholder="Repite tu contraseña">
+              <button type="button" class="btn-ojo" data-toggle-password="regPasswordConfirm" aria-label="Mostrar contraseña" aria-pressed="false" aria-controls="regPasswordConfirm">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Mensaje de error / éxito -->
+          <p id="mensajeRegistro" class="login-mensaje" role="alert" aria-live="assertive"></p>
+
+          <button type="submit" class="btn-dorado w-full login-boton">Crear cuenta</button>
+
+          <p class="login-enlace-registro login-enlace-registro--pie">¿Ya tienes cuenta? <a href="../login/index.html">Volver al login</a></p>
+        </form>
+
+      </div>
+    </section>
+  </div>
+
+  <!-- Scripts: Supabase (users / user_preferences) -> auth.js (reglas de validación) -> registro.js -->
+  <script src="../js/supabase-config.js"></script>
+  <script src="../login/auth.js"></script>
+  <script src="registro.js"></script>
+</body>
+</html>

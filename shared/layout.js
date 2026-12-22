@@ -13,7 +13,7 @@
         cuando auth.js y recorrido.js corrieron su DOMContentLoaded).
 
    Soporta páginas en la raíz (index.html) y en subcarpetas
-   (articulo/, eventos/, recorrido/, login/) de dos maneras:
+   (articulo/, eventos/, recorrido/, login/, registro/, cuenta/) de dos maneras:
      - Manual:      <body data-base-path="../">
      - Automática:  se deduce de la URL de este mismo script (shared/layout.js)
    ===================================================================== */
@@ -69,6 +69,8 @@ function marcarEnlaceActivo() {
     seccion = "eventos";
   } else if (ruta.indexOf("/recorrido/") !== -1) {
     seccion = "recorrido";
+  } else if (ruta.indexOf("/cuenta/") !== -1 || ruta.indexOf("/registro/") !== -1 || ruta.indexOf("/usuarios/") !== -1) {
+    seccion = ""; // cuenta, registro y gestión de usuarios no pertenecen a ninguna sección del menú
   } else if (ruta.indexOf("/login/") !== -1) {
     seccion = ""; // el login no pertenece a ninguna sección del menú
   } else if (ruta.indexOf("/articulo/") !== -1) {
@@ -258,6 +260,11 @@ async function inicializarLayout() {
   inyectarModalPaginaInformativa();
   vincularRespaldoModalPaginas();
 
+  // Modal global de suspensión de cuenta (lo gestiona login/auth.js)
+  if (typeof inyectarModalSuspenderCuenta === "function") {
+    inyectarModalSuspenderCuenta();
+  }
+
   if (resultados[0]) {
     // Resaltamos el enlace activo y lo actualizamos si cambia el hash (#exploracion)
     marcarEnlaceActivo();
@@ -270,14 +277,17 @@ async function inicializarLayout() {
     if (typeof renderizarRecorrido === "function") {
       renderizarRecorrido();
     } else {
-      // Páginas sin recorrido.js (articulo/, eventos/): solo contamos si hay sesión activa
+      // Páginas sin recorrido.js (articulo/, eventos/): sumamos artículos + eventos si hay sesión activa
       try {
         const sesion = JSON.parse(localStorage.getItem("sesion_raices") || "null");
         if (sesion && sesion.id) {
           const claveUsuario = "mi_recorrido_bolivia_" + sesion.id;
-          const crudo = localStorage.getItem(claveUsuario) ?? localStorage.getItem("mi_recorrido_bolivia") ?? "[]";
-          const guardados = JSON.parse(crudo);
-          $("#contadorRecorrido").text(Array.isArray(guardados) ? guardados.length : 0);
+          const crudoArt = localStorage.getItem(claveUsuario) ?? localStorage.getItem("mi_recorrido_bolivia") ?? "[]";
+          const guardadosArt = JSON.parse(crudoArt);
+          const guardadosEv = JSON.parse(localStorage.getItem("mi_recorrido_eventos_" + sesion.id) || "[]");
+          const totalArt = Array.isArray(guardadosArt) ? guardadosArt.length : 0;
+          const totalEv = Array.isArray(guardadosEv) ? guardadosEv.length : 0;
+          $("#contadorRecorrido").text(totalArt + totalEv);
         } else {
           $("#contadorRecorrido").text(0);
         }
