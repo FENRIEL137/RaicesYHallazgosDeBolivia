@@ -152,10 +152,122 @@ function cargarSelectoresEventos() {
   });
 }
 
-/** filtrarEventos(): aplica ambos filtros combinados y vuelve a dibujar. */
+/**
+ * mostrarEsqueletoEventos()
+ * Dibuja 3 tarjetas fantasma sobrias (estilo Louvre) mientras llegan los
+ * eventos desde Supabase, evitando saltos bruscos de diseño.
+ */
+function mostrarEsqueletoEventos() {
+  const $grilla = $("#listaEventos");
+  $("#eventosEstado").addClass("hidden");
+  $("#eventosSinResultados").addClass("hidden");
+  $("#contadorEventos").text("Cargando agenda...");
+
+  let html = "";
+  for (let i = 0; i < 3; i++) {
+    html +=
+      '<article class="evento-tarjeta animate-pulse" aria-hidden="true">' +
+        '<div class="evento-tarjeta__marco bg-[#E5E0D8]"></div>' +
+        '<div class="evento-tarjeta__cuerpo space-y-3">' +
+          '<div class="h-3 w-1/3 bg-[#E5E0D8]"></div>' +
+          '<div class="h-6 w-3/4 bg-[#E5E0D8]"></div>' +
+          '<div class="h-3 w-1/2 bg-[#FAF8F5]"></div>' +
+          '<div class="h-4 w-full bg-[#FAF8F5]"></div>' +
+          '<div class="h-4 w-5/6 bg-[#FAF8F5]"></div>' +
+        "</div>" +
+      "</article>";
+  }
+  $grilla.html(html);
+}
+
+/**
+ * ordenarEventos(lista, criterio)
+ * Ordena una copia de la lista filtrada sin alterar evEventos.
+ * Criterios: "fecha-asc", "fecha-desc", "titulo-asc", "departamento-asc".
+ */
+function ordenarEventos(lista, criterio) {
+  const copia = lista.slice();
+
+  if (criterio === "fecha-desc") {
+    copia.sort(function (a, b) {
+      return String(b.fecha_inicio || "").localeCompare(String(a.fecha_inicio || ""));
+    });
+  } else if (criterio === "titulo-asc") {
+    copia.sort(function (a, b) {
+      return String(a.titulo || "").localeCompare(String(b.titulo || ""), "es", { sensitivity: "base" });
+    });
+  } else if (criterio === "departamento-asc") {
+    copia.sort(function (a, b) {
+      return String(a.departamento || "").localeCompare(String(b.departamento || ""), "es", { sensitivity: "base" });
+    });
+  } else {
+    // Predeterminado: fecha más próxima primero
+    copia.sort(function (a, b) {
+      return String(a.fecha_inicio || "").localeCompare(String(b.fecha_inicio || ""));
+    });
+  }
+
+  return copia;
+}
+
+/**
+ * renderizarResumenFiltrosEventos()
+ * Muestra chips interactivos en #resumenFiltrosEventos para departamento,
+ * categoría y criterio de orden (cuando es distinto de "fecha-asc").
+ */
+function renderizarResumenFiltrosEventos() {
+  const $contenedor = $("#resumenFiltrosEventos");
+  if ($contenedor.length === 0) {
+    return;
+  }
+
+  const selectDepto = document.getElementById("filtroDepartamentoEvento");
+  const selectCat = document.getElementById("filtroCategoriaEvento");
+  const selectOrden = document.getElementById("ordenEventos");
+
+  const chips = [];
+  if (selectDepto && selectDepto.value !== "") {
+    chips.push({ tipo: "departamento", etiqueta: "Departamento", valor: selectDepto.value });
+  }
+  if (selectCat && selectCat.value !== "") {
+    chips.push({ tipo: "categoria", etiqueta: "Categoría", valor: selectCat.value });
+  }
+  if (selectOrden && selectOrden.value !== "" && selectOrden.value !== "fecha-asc") {
+    chips.push({
+      tipo: "orden",
+      etiqueta: "Orden",
+      valor: selectOrden.options[selectOrden.selectedIndex].text
+    });
+  }
+
+  $contenedor.empty();
+  if (chips.length === 0) {
+    $contenedor.addClass("hidden");
+    return;
+  }
+
+  $contenedor.removeClass("hidden");
+  $contenedor.append('<span class="resumen-filtros__etiqueta">Filtros activos:</span>');
+
+  chips.forEach(function (chip) {
+    $contenedor.append(
+      '<span class="chip-filtro-activo">' +
+        '<span><strong>' + chip.etiqueta + ":</strong> " + evEscaparHTML(chip.valor) + "</span>" +
+        '<button type="button" class="chip-filtro-activo__quitar" data-filtro-evento="' + chip.tipo + '" ' +
+                'aria-label="Quitar filtro ' + chip.etiqueta + '">' +
+          '<i class="bi bi-x" aria-hidden="true"></i>' +
+        "</button>" +
+      "</span>"
+    );
+  });
+}
+
+/** filtrarEventos(): aplica filtros combinados, ordenamiento y chips activos. */
 function filtrarEventos() {
   const departamento = document.getElementById("filtroDepartamentoEvento").value;
   const categoria = document.getElementById("filtroCategoriaEvento").value;
+  const selectOrden = document.getElementById("ordenEventos");
+  const criterioOrden = selectOrden ? selectOrden.value : "fecha-asc";
 
   const filtrados = evEventos.filter(function (ev) {
     const okDepartamento = departamento === "" || ev.departamento === departamento;
@@ -163,7 +275,9 @@ function filtrarEventos() {
     return okDepartamento && okCategoria;
   });
 
-  renderizarEventos(filtrados);
+  const ordenados = ordenarEventos(filtrados, criterioOrden);
+  renderizarEventos(ordenados);
+  renderizarResumenFiltrosEventos();
 }
 
 /* =====================================================================
@@ -171,27 +285,64 @@ function filtrarEventos() {
    ===================================================================== */
 
 async function inicializarEventos() {
-  // Eventos de los filtros (JavaScript nativo)
-  document.getElementById("filtroDepartamentoEvento").addEventListener("change", filtrarEventos);
-  document.getElementById("filtroCategoriaEvento").addEventListener("change", filtrarEventos);
+  const selectDepto = document.getElementById("filtroDepartamentoEvento");
+  const selectCat = document.getElementById("filtroCategoriaEvento");
+  const selectOrden = document.getElementById("ordenEventos");
+  const contenedorChips = document.getElementById("resumenFiltrosEventos");
+
+  // Eventos de filtros y ordenamiento (JavaScript nativo)
+  selectDepto.addEventListener("change", filtrarEventos);
+  selectCat.addEventListener("change", filtrarEventos);
+  if (selectOrden) {
+    selectOrden.addEventListener("change", filtrarEventos);
+  }
+
+  // Quitar filtro individual desde su chip
+  if (contenedorChips) {
+    contenedorChips.addEventListener("click", function (event) {
+      const btnQuitar = event.target.closest(".chip-filtro-activo__quitar");
+      if (!btnQuitar) {
+        return;
+      }
+      const tipo = btnQuitar.getAttribute("data-filtro-evento");
+      if (tipo === "departamento") {
+        selectDepto.value = "";
+      } else if (tipo === "categoria") {
+        selectCat.value = "";
+      } else if (tipo === "orden" && selectOrden) {
+        selectOrden.value = "fecha-asc";
+      }
+      filtrarEventos();
+    });
+  }
+
   document.getElementById("btnLimpiarFiltrosEventos").addEventListener("click", function () {
-    document.getElementById("filtroDepartamentoEvento").value = "";
-    document.getElementById("filtroCategoriaEvento").value = "";
+    selectDepto.value = "";
+    selectCat.value = "";
+    if (selectOrden) {
+      selectOrden.value = "fecha-asc";
+    }
     filtrarEventos();
   });
+
+  // Mostramos esqueleto de carga estilo Louvre mientras consultamos Supabase
+  mostrarEsqueletoEventos();
 
   try {
     evEventos = await obtenerEventosSupabase();
   } catch (error) {
     console.error("eventos.js: error al cargar eventos", error);
+    $("#listaEventos").empty();
     $("#contadorEventos").text("No disponible");
-    $("#eventosEstado").html('<i class="bi bi-wifi-off"></i><p>No se pudo cargar la agenda. Revisa tu conexión e inténtalo de nuevo.</p>');
+    $("#eventosEstado")
+      .removeClass("hidden")
+      .html('<i class="bi bi-wifi-off"></i><p>No se pudo cargar la agenda. Revisa tu conexión e inténtalo de nuevo.</p>');
     return;
   }
 
   $("#eventosEstado").addClass("hidden");
   cargarSelectoresEventos();
-  renderizarEventos(evEventos);
+  filtrarEventos();
 }
 
 document.addEventListener("DOMContentLoaded", inicializarEventos);

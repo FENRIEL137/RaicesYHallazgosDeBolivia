@@ -116,6 +116,134 @@ async function cargarComponente(idContenedor, archivo) {
 }
 
 /**
+ * inyectarModalPaginaInformativa()
+ * Garantiza que el modal editorial reutilizable (#modalPaginaInformativa) exista
+ * en el DOM de cualquier vista que use shared/layout.js (estilo Louvre: fondo
+ * marfil #FAF8F5, bordes rectos y tipografía serif).
+ */
+function inyectarModalPaginaInformativa() {
+  if (document.getElementById("modalPaginaInformativa")) {
+    return;
+  }
+
+  const modalHTML =
+    '<div id="modalPaginaInformativa" class="modal-pagina" role="dialog" aria-modal="true" aria-labelledby="modalPaginaTitulo">' +
+      '<div class="caja-modal-pagina">' +
+        '<button id="btnCerrarModalPagina" type="button" aria-label="Cerrar ventana informativa" class="modal-pagina__cerrar">' +
+          '<i class="bi bi-x-lg" aria-hidden="true"></i>' +
+        "</button>" +
+        '<p class="modal-pagina__kicker">Información Institucional</p>' +
+        '<h2 id="modalPaginaTitulo" class="modal-pagina__titulo">Cargando...</h2>' +
+        '<div class="linea-dorada my-5"></div>' +
+        '<div id="modalPaginaContenido" class="modal-pagina__contenido"></div>' +
+        '<p class="modal-pagina__pie">Raíces y Hallazgos de Bolivia &middot; Museo Virtual UPDS</p>' +
+      "</div>" +
+    "</div>";
+
+  $("body").append(modalHTML);
+}
+
+/**
+ * vincularRespaldoModalPaginas()
+ * Si la página no carga js/paginas-preferencias.js, shared/layout.js atiende
+ * directamente los clics sobre [data-pagina-slug] consultando `pages` en Supabase.
+ */
+function vincularRespaldoModalPaginas() {
+  if (typeof abrirModalPagina === "function") {
+    return; // js/paginas-preferencias.js ya gestiona el modal
+  }
+
+  document.addEventListener("click", async function (event) {
+    const enlace = event.target.closest("[data-pagina-slug]");
+    if (enlace) {
+      event.preventDefault();
+      const slug = enlace.getAttribute("data-pagina-slug");
+      const $modal = $("#modalPaginaInformativa");
+      $("#modalPaginaTitulo").text("Cargando...");
+      $("#modalPaginaContenido").html('<p class="italic text-[#5C5852]">Consultando información institucional...</p>');
+      $modal.addClass("abierto").css("display", "flex").hide().fadeIn(220);
+
+      try {
+        const paginas = typeof obtenerPaginasSupabase === "function"
+          ? await obtenerPaginasSupabase()
+          : [];
+        const encontrada = paginas.find(function (p) { return p.slug === slug; });
+        if (encontrada) {
+          $("#modalPaginaTitulo").text(encontrada.titulo);
+          $("#modalPaginaContenido").text(encontrada.contenido);
+        } else {
+          $("#modalPaginaTitulo").text("Página no disponible");
+          $("#modalPaginaContenido").text("Esta sección institucional no se encuentra publicada.");
+        }
+      } catch (error) {
+        $("#modalPaginaTitulo").text("Error de conexión");
+        $("#modalPaginaContenido").text("No se pudo cargar la información en este momento.");
+      }
+      return;
+    }
+
+    if (event.target.closest("#btnCerrarModalPagina") || event.target.id === "modalPaginaInformativa") {
+      $("#modalPaginaInformativa").fadeOut(180, function () {
+        $(this).removeClass("abierto");
+      });
+    }
+  });
+}
+
+/**
+ * aplicarPreferenciasEnLayout()
+ * Si existe una sesión activa ("sesion_raices"), consulta `user_preferences`
+ * mediante obtenerPreferenciasUsuarioSupabase(), aplica el idioma al documento
+ * y muestra discretamente el idioma y estado de boletín en #resumenPreferenciasFooter.
+ */
+async function aplicarPreferenciasEnLayout() {
+  const $resumen = $("#resumenPreferenciasFooter");
+  if ($resumen.length === 0) {
+    return;
+  }
+
+  let sesion = null;
+  try {
+    sesion = JSON.parse(localStorage.getItem("sesion_raices") || "null");
+  } catch (error) {
+    sesion = null;
+  }
+
+  if (!sesion || !sesion.id) {
+    $resumen.addClass("hidden").empty();
+    return;
+  }
+
+  let prefs = null;
+  if (typeof obtenerPreferenciasUsuarioSupabase === "function") {
+    try {
+      prefs = await obtenerPreferenciasUsuarioSupabase(sesion.id);
+    } catch (error) {
+      prefs = null;
+    }
+  }
+
+  const idioma = prefs && prefs.idioma === "en" ? "en" : "es";
+  const boletin = Boolean(prefs && prefs.recibir_newsletter);
+
+  // Aplicamos el idioma preferido en el atributo lang del documento
+  document.documentElement.lang = idioma;
+
+  const etiquetaIdioma = idioma === "en" ? "English (EN)" : "Español (ES)";
+  const etiquetaBoletin = boletin ? "Boletín activo" : "Boletín inactivo";
+
+  $resumen
+    .html(
+      '<span><i class="bi bi-translate" aria-hidden="true"></i> Idioma: <strong>' + etiquetaIdioma + "</strong></span>" +
+      '<span class="footer-louvre__separador" aria-hidden="true">&middot;</span>' +
+      '<span><i class="bi bi-envelope-paper" aria-hidden="true"></i> ' + etiquetaBoletin + "</span>"
+    )
+    .removeClass("hidden")
+    .hide()
+    .fadeIn(250);
+}
+
+/**
  * inicializarLayout()
  * Orquesta la inyección y la reactivación de los módulos que dependen del navbar.
  */
@@ -125,6 +253,10 @@ async function inicializarLayout() {
     cargarComponente("navbar-container", "navbar.html"),
     cargarComponente("footer-container", "footer.html")
   ]);
+
+  // Aseguramos el modal editorial reutilizable para las páginas informativas del footer
+  inyectarModalPaginaInformativa();
+  vincularRespaldoModalPaginas();
 
   if (resultados[0]) {
     // Resaltamos el enlace activo y lo actualizamos si cambia el hash (#exploracion)
@@ -153,6 +285,11 @@ async function inicializarLayout() {
         $("#contadorRecorrido").text(0);
       }
     }
+  }
+
+  // Si el footer se inyectó, mostramos discretamente las preferencias del usuario activo
+  if (resultados[1]) {
+    aplicarPreferenciasEnLayout();
   }
 
   // Avisamos a los scripts propios de cada página (ej. articulo.js) que el layout ya está listo

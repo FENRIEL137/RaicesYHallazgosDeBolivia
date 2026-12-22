@@ -559,3 +559,260 @@ Rama: sprint2-gabriel -> main
 3) css/estilos.css y recorrido/recorrido.js (MODIFICADOS)
    - Estilos editoriales para hilos, moderación, notas de recorrido e insignias.
    - Corregido retorno limpio de `obtenerSesionActiva()` en `recorrido/recorrido.js`.
+
+
+=====================================================================
+SPRINT 2 — Accesibilidad, UI responsiva y alternancia de vista (Nils)
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-21
+Rama: sprint2-nils
+
+ARCHIVOS CREADOS
+- js/ui-responsivo.js (nuevo módulo, comentado en español; JS nativo para
+  eventos/matchMedia/resize/observadores y jQuery para clases y animaciones).
+
+ARCHIVOS MODIFICADOS
+- index.html, login/index.html, css/estilos.css
+- recorrido/index.html, eventos/index.html, articulo/index.html (solo enlazan
+  el nuevo script con su ruta relativa: ../js/ui-responsivo.js)
+
+1) js/ui-responsivo.js
+   - Clase responsiva en <body>: vista-movil (< 640px), vista-tablet
+     (640–1024px) y vista-escritorio, detectada con matchMedia (evento
+     "change") y respaldo con "resize" con retardo (debounce de 120 ms).
+   - index.html: botón #btnAlternarFiltros (solo móvil) que pliega/despliega
+     #panelFiltros con .slideToggle() y mantiene aria-expanded/aria-controls.
+   - index.html: botón #btnAlternarVista que alterna la galería entre
+     cuadrícula editorial y lista compacta (.vista-lista) con animación
+     fadeTo de jQuery; recuerda la preferencia en localStorage
+     (vista_galeria_raices) y sincroniza ícono, texto, aria-pressed y aria-label.
+   - Accesibilidad de tarjetas: un MutationObserver sobre #galeriaHallazgos
+     (catalogo.js repinta al filtrar) agrega role="listitem", aria-label con el
+     título y etiquetas accesibles a los botones "Ver ficha" y "Guardar/Quitar".
+   - Modal #modalFicha: sincroniza aria-hidden, mueve el foco al botón de cierre
+     al abrir, lo devuelve al elemento previo al cerrar y atrapa el tabulador.
+   - login: refuerzo de #btnTogglePassword. auth.js sigue alternando el tipo del
+     campo; este módulo (sin duplicar la acción) sincroniza ícono bi-eye /
+     bi-eye-slash, aria-pressed, aria-label, title, la clase .password-visible
+     del campo #loginPassword y el aviso #ayudaPassword para lectores de
+     pantalla. Oculta de nuevo la clave si la pestaña pasa a segundo plano.
+
+2) index.html
+   - Buscador y filtros con aria-label descriptivos, aria-controls hacia la
+     galería, región role="search", grupo role="group" de filtros,
+     #contadorHallazgos con role="status"/aria-live, galería con role="list".
+   - #modalFicha con aria-describedby, aria-hidden, toolbar de acciones, label
+     (sr-only) para el textarea de comentarios y listas accesibles de etiquetas.
+   - Nuevo botón #btnAlternarVista y botón #btnAlternarFiltros (solo móvil).
+
+3) login/index.html
+   - Enlace de salto "Saltar al formulario de acceso", role="main",
+     aria-labelledby en el formulario, aria-required y aria-describedby en los
+     campos, aria-controls en #btnTogglePassword y #mensajeLogin con
+     aria-live="assertive". Íconos decorativos con aria-hidden.
+
+4) css/estilos.css (bloque "SPRINT 2 (NILS)" al final)
+   - Foco accesible :focus-visible con contorno dorado #C5A059 y doble anillo.
+   - Contraste: variante #7A5C1F para texto pequeño dorado sobre fondos claros,
+     chips y placeholders más oscuros, mensaje de error más intenso.
+   - Transiciones suaves y respeto a prefers-reduced-motion.
+   - Vista lista compacta, botón de vista y botón de filtros móvil.
+   - Media queries: móvil (< 640px), tablet (640–1024px) y escritorio
+     (> 1024px); login sin desbordes en pantallas pequeñas (padding, 16px en
+     inputs para evitar zoom iOS, corte de correos largos) y modal a pantalla
+     completa en móvil.
+
+NOTAS
+   - No se modificaron catalogo.js, auth.js ni los módulos de los otros
+     integrantes: todo el comportamiento se añade desde ui-responsivo.js.
+   - Verificación: node --check js/ui-responsivo.js sin errores.
+
+
+=====================================================================
+SPRINT 2 — Ordenamiento, chips de filtros activos, validaciones (Jorge)
+           y CIERRE OFICIAL DEL SPRINT 2
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+Rama: sprint2-nils -> main
+
+ARCHIVOS CREADOS
+- js/filtros-validacion.js (módulo de Jorge, comentado en español con regla
+  híbrida: JS nativo para eventos/ordenamiento/RegExp y jQuery para chips,
+  mensajes y transiciones).
+
+ARCHIVOS MODIFICADOS
+- index.html, login/index.html, css/estilos.css
+
+1) Catálogo (index.html + js/filtros-validacion.js + css/estilos.css)
+   - Selector `#ordenCatalogo` junto a `#btnLimpiarFiltros` con 5 opciones:
+     Orden editorial (predeterminado), Título (A-Z), Título (Z-A),
+     Departamento (A-Z) y Sala (A-Z).
+   - `ordenarCatalogoActual()`: filtra `window.catalogoPiezasCache`, ordena
+     con `.sort()` y `localeCompare("es")`, llama a `renderizarCatalogo()` y
+     actualiza los chips.
+   - `actualizarResumenFiltros()`: dibuja con jQuery en `#resumenFiltrosActivos`
+     los chips de filtros activos (búsqueda, sala, departamento, etiqueta y
+     orden) con botón individual para quitar cada filtro.
+   - `validarEntradaBuscador()`: limpia espacios excesivos y advierte en
+     `#avisoBuscador` cuando se ingresan caracteres inválidos.
+
+2) Validación estructurada de Login (login/index.html + js/filtros-validacion.js)
+   - Contenedores por campo `#errorLoginEmail` y `#errorLoginPassword` con
+     estado `.campo-invalido` y `aria-invalid`.
+   - Tres estados visuales en `#mensajeLogin`: `.estado-error`,
+     `.estado-advertencia` y `.estado-exito`.
+   - `validarFormularioLogin()` en fase de captura: valida campos vacíos,
+     formato de correo (RegExp) y longitud mínima de contraseña (6 caracteres)
+     antes de consultar a Supabase.
+
+3) Verificación final y cierre del Sprint 2
+   - `node --check js/filtros-validacion.js`: sin errores.
+   - Verificado que `.env.local` NO es rastreado por Git.
+   - Verificado 0 referencias residuales a `datos.js` o `DB_RAICES` en
+     `*.html`, `*.js` y `*.css`.
+   - Los 4 módulos del Sprint 2 (`paginas-preferencias.js`, `ui-responsivo.js`,
+     `filtros-validacion.js`, `sesion-recorrido-s2.js`) están integrados y
+     listos en `main`.
+   - Estado: SPRINT 2 CERRADO Y FUSIONADO EN `main`.
+
+
+=====================================================================
+SPRINT 3 — Helpers pages / user_preferences y modal informativo (Santiago)
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+Rama: sprint3-gabriel
+
+ARCHIVOS MODIFICADOS
+- js/supabase-config.js, shared/footer.html, shared/layout.js, css/estilos.css
+
+1) Supabase (`public.pages`) y `js/supabase-config.js`
+   - Verificada la tabla `pages` vía Management API: existen páginas
+     publicadas (`acerca-de`, `contacto`, `privacidad`, `acerca-del-museo`)
+     y se agregó el registro `borrador-reglamento` con `publicado = false`
+     para evidenciar el filtrado `publicado=eq.true`.
+   - `obtenerPaginasSupabase()` envuelto en `try/catch` devolviendo `[]` ante
+     error de red, junto a `obtenerPreferenciasUsuarioSupabase(userId)` y
+     `guardarPreferenciasUsuarioSupabase(userId, { idioma, recibir_newsletter })`
+     (PATCH -> POST con fallback limpio en `localStorage` `preferencias_raices_<user_id>`).
+
+2) `shared/footer.html`, `shared/layout.js` y `css/estilos.css`
+   - Footer enlazado a "Acerca de", "Contacto" y "Privacidad" mediante
+     `data-pagina-slug`, más el contenedor discreto `#resumenPreferenciasFooter`.
+   - `shared/layout.js` inyecta `#modalPaginaInformativa` de forma reutilizable
+     en cualquier vista del sitio (con respaldo de eventos si no se carga
+     `js/paginas-preferencias.js`) y ejecuta `aplicarPreferenciasEnLayout()`:
+     cuando existe `sesion_raices`, consulta `user_preferences`, aplica el
+     idioma al documento y muestra discretamente el idioma y estado del boletín
+     en el footer.
+   - Sin referencias a `js/datos.js` y `.env.local` fuera de Git.
+
+
+=====================================================================
+SPRINT 3 — Permisos visuales por rol, hilos parent_id y moderación (Gabriel)
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+Rama: sprint3-gabriel -> main
+
+ARCHIVOS MODIFICADOS
+- login/auth.js, recorrido/recorrido.js, articulo/articulo.js
+
+1) Permisos visuales por rol y cierre limpio (`login/auth.js`)
+   - En `#zonaSesionUsuario` se muestra la insignia diferenciada por rol:
+     `ADMINISTRADOR` en dorado `#C5A059` (`rol === "administrador"`) o
+     `USUARIO` en marfil discreto `#FAF8F5` (`rol === "usuario"`).
+   - Cuentas suspendidas (`activo === false`): bloquean el acceso con mensaje
+     claro y aseguran que no quede `sesion_raices` en `localStorage`.
+   - `cerrarSesionUsuario()`: elimina `sesion_raices`, reinicia
+     `#contadorRecorrido` a `0`, actualiza los botones del catálogo a "GUARDAR",
+     oculta `#resumenPreferenciasFooter` y muestra `#recorridoSinSesion` en
+     `recorrido/index.html`, preservando `mi_recorrido_bolivia_<user_id>`.
+
+2) Hilos (`parent_id`) y moderación por rol (`recorrido/recorrido.js` y `articulo/articulo.js`)
+   - Permite responder a un comentario existente enviando `parent_id` a la
+     tabla `comments` de Supabase, con respaldo automático en `localStorage`
+     (`comentarios_locales_raices`) si RLS o la red impiden escribir.
+   - Respuestas renderizadas visualmente indentadas debajo del comentario padre.
+   - Para `administrador`: muestra insignia de estado (`pendiente`, `aprobado`,
+     `rechazado`) y botones `Aprobar` / `Rechazar` con persistencia inmediata
+     (PATCH a Supabase + respaldo local `moderacion_comentarios_raices`).
+   - Para `usuario` y visitantes: solo muestra comentarios aprobados y permite
+     comentar/responder cuando hay sesión iniciada.
+   - Verificación: `node --check` sin errores en los 3 archivos.
+
+
+---------------------------------------------------------------------
+SPRINT 3 (NILS) — Accesibilidad del modal, rutas data-base-path y limpieza de CSS
+Fecha: 2026-12-22
+Rama: sprint3-nils
+
+1) Accesibilidad fina de #modalFicha (recorrido/recorrido.js, index.html, recorrido/index.html)
+   - abrirModalFicha(): guarda `elementoFocoPrevio = document.activeElement`, fija
+     role="dialog" / aria-modal="true" / aria-hidden="false" y mueve el foco a
+     #btnCerrarModal (o al título #modalTitulo, con tabindex="-1", como alternativa).
+   - cerrarModalFicha() (botón, clic fuera o Escape): restaura el foco a
+     `elementoFocoPrevio` y después marca aria-hidden="true". Si ese elemento ya no
+     existe (galería redibujada) busca el control de la misma pieza por data-id.
+   - manejarTabEnModal(): Tab / Shift+Tab dan la vuelta dentro del modal.
+   - recorrido/index.html: el modal ahora incluye aria-hidden="true",
+     aria-describedby="modalContenido" y el título con tabindex="-1" (igual que index.html).
+   - js/ui-responsivo.js: se eliminó el MutationObserver duplicado de foco/aria-hidden
+     (dos scripts guardaban y restauraban el foco a la vez); recorrido.js es el único dueño.
+2) Revisión de shared/layout.js y data-base-path
+   - Verificado por script (rutas resueltas contra el disco) en index.html, recorrido/,
+     articulo/, eventos/ y login/: 0 enlaces rotos entre scripts, estilos, data-href del
+     navbar/footer y enlaces construidos con el prefijo.
+   - index.html declara ahora <body data-base-path=""> para ser coherente con las
+     subcarpetas (data-base-path="../"); layout.js y auth.js ya aceptaban el valor vacío.
+3) css/estilos.css (limpieza)
+   - Eliminado el drawer heredado (#panelRecorrido, #fondoPanel); #listaRecorrido no tenía reglas.
+   - Eliminada la regla de foco antigua (superada por :focus-visible global) y fusionados
+     duplicados: :root (--dorado-texto), .tarjeta-pieza, .chip, .input-login (+ :focus y
+     placeholder), .login-mensaje y #modalFicha .caja-modal.
+   - Bloque nuevo "SPRINT 3 (NILS)": anillo dorado en controles del modal y en tarjetas
+     (dibujado hacia dentro para no ser recortado por overflow), dorado profundo
+     #7A5C1F en textos pequeños sobre claro, áreas táctiles de 44px (< 1024px) y
+     sombra de transición del modal.
+
+NOTA: no se pudo abrir el sitio en un navegador desde el entorno del agente; las
+comprobaciones fueron estáticas (node --check y verificación de rutas en disco).
+Conviene probar manualmente: abrir una ficha con Enter y cerrar con Escape.
+
+
+=====================================================================
+CIERRE OFICIAL DEL SPRINT 3 — Ordenamiento, filtros activos y cierre del proyecto
+Módulo de Jorge + Cierre Técnico y Documental
+Proyecto: Raíces y Hallazgos de Bolivia (UPDS — Diseño Web II)
+Fecha: 2026-12-22
+Rama: sprint3-nils -> main
+
+1) js/catalogo.js e index.html (MODIFICADOS / CONSOLIDADOS)
+   - Se integró el ordenamiento `#ordenCatalogo` (Orden editorial, Título A-Z,
+     Título Z-A, Departamento A-Z, Sala A-Z) directamente en `js/catalogo.js`
+     (`ordenarPiezasCatalogo`) aplicándose sobre la lista filtrada sin perder
+     ningún filtro activo.
+   - Se consolidó el contenedor `#resumenFiltrosActivos` (`renderizarResumenFiltrosActivos`
+     y `quitarFiltroCatalogo`) con chips removibles para búsqueda, sala,
+     departamento, etiqueta y orden.
+   - Se retiraron los listeners duplicados de orden/chips en `js/filtros-validacion.js`,
+     conservando únicamente la validación de entrada del buscador y del login.
+   - Verificados el esqueleto de carga (`mostrarEstadoCargaCatalogo`) y el estado
+     vacío (`#mensajeSinResultados`).
+
+2) eventos/index.html y eventos/eventos.js (MODIFICADOS)
+   - Nuevo selector `#ordenEventos` (Fecha más próxima, Fecha más lejana,
+     Título A-Z, Departamento A-Z) aplicado sobre los eventos filtrados.
+   - Nuevo indicador `#resumenFiltrosEventos` con chips removibles para
+     departamento, categoría y orden.
+   - Nuevo esqueleto de carga curatorial (`mostrarEsqueletoEventos`) y estado
+     vacío (`#eventosSinResultados`) coherentes con la estética del Louvre.
+
+3) Cierre documental y verificación final (CONTEXT.md + repositorio)
+   - `CONTEXT.md` actualizado declarando el cierre oficial del Sprint 3,
+     dejando explícito que `js/datos.js` fue retirado, que la funcionalidad se
+     consolidó sobre los módulos reales (sin depender de los 4 scripts separados
+     del plan inicial del Sprint 2) y documentando como trabajo futuro el panel
+     admin CRUD completo y la migración a Supabase Auth.
+   - Verificado: 0 referencias a `datos.js`, `DB_RAICES` u `obtenerPiezasCompletas`
+     en archivos `.html` y `.js`; `.env.local` ignorado por `.gitignore`; sintaxis
+     de todos los scripts validada con `node --check`.
+   - Estado: PROYECTO SPRINT 3 CERRADO Y FUSIONADO EN `main`.

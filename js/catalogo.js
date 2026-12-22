@@ -188,16 +188,172 @@ function renderizarCatalogo(listaPiezas) {
 }
 
 /**
+ * ordenarPiezasCatalogo(listaPiezas, criterio)
+ * Devuelve una copia ordenada sin mutar la caché ni perder los filtros activos.
+ * Criterios soportados: "" (orden editorial), "titulo-asc", "titulo-desc",
+ * "departamento-asc" y "sala-asc".
+ */
+function ordenarPiezasCatalogo(listaPiezas, criterio) {
+  const copia = listaPiezas.slice();
+
+  if (criterio === "titulo-asc") {
+    copia.sort(function (a, b) {
+      return String(a.titulo || "").localeCompare(String(b.titulo || ""), "es", { sensitivity: "base" });
+    });
+  } else if (criterio === "titulo-desc") {
+    copia.sort(function (a, b) {
+      return String(b.titulo || "").localeCompare(String(a.titulo || ""), "es", { sensitivity: "base" });
+    });
+  } else if (criterio === "departamento-asc") {
+    copia.sort(function (a, b) {
+      return String(a.departamento || "").localeCompare(String(b.departamento || ""), "es", { sensitivity: "base" });
+    });
+  } else if (criterio === "sala-asc") {
+    copia.sort(function (a, b) {
+      return String(a.ubicacion_sala || a.categoria_nombre || "").localeCompare(
+        String(b.ubicacion_sala || b.categoria_nombre || ""),
+        "es",
+        { sensitivity: "base" }
+      );
+    });
+  } else {
+    // Orden editorial predeterminado (por id ascendente)
+    copia.sort(function (a, b) {
+      return Number(a.id) - Number(b.id);
+    });
+  }
+
+  return copia;
+}
+
+/**
+ * escaparTextoCatalogo(texto)
+ * Escapa caracteres HTML al pintar chips de búsqueda en #resumenFiltrosActivos.
+ */
+function escaparTextoCatalogo(texto) {
+  return String(texto === null || texto === undefined ? "" : texto)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * renderizarResumenFiltrosActivos()
+ * Dibuja en #resumenFiltrosActivos chips interactivos para cada filtro u orden
+ * activo (búsqueda, categoría, departamento, etiqueta, orden), permitiendo
+ * quitar cualquiera con un solo clic.
+ */
+function renderizarResumenFiltrosActivos() {
+  const $contenedor = $("#resumenFiltrosActivos");
+  if ($contenedor.length === 0) {
+    return;
+  }
+
+  const inputBuscador = document.getElementById("buscador");
+  const selectCategoria = document.getElementById("filtroCategoria");
+  const selectDepartamento = document.getElementById("filtroDepartamento");
+  const selectEtiqueta = document.getElementById("filtroEtiqueta");
+  const selectOrden = document.getElementById("ordenCatalogo");
+
+  const chips = [];
+
+  if (inputBuscador && inputBuscador.value.trim() !== "") {
+    chips.push({
+      tipo: "buscador",
+      etiqueta: "Búsqueda",
+      valor: inputBuscador.value.trim()
+    });
+  }
+  if (selectCategoria && selectCategoria.value !== "") {
+    chips.push({
+      tipo: "categoria",
+      etiqueta: "Sala",
+      valor: selectCategoria.options[selectCategoria.selectedIndex].text
+    });
+  }
+  if (selectDepartamento && selectDepartamento.value !== "") {
+    chips.push({
+      tipo: "departamento",
+      etiqueta: "Departamento",
+      valor: selectDepartamento.value
+    });
+  }
+  if (selectEtiqueta && selectEtiqueta.value !== "") {
+    chips.push({
+      tipo: "etiqueta",
+      etiqueta: "Etiqueta",
+      valor: selectEtiqueta.options[selectEtiqueta.selectedIndex].text
+    });
+  }
+  if (selectOrden && selectOrden.value !== "") {
+    chips.push({
+      tipo: "orden",
+      etiqueta: "Orden",
+      valor: selectOrden.options[selectOrden.selectedIndex].text
+    });
+  }
+
+  $contenedor.empty();
+
+  if (chips.length === 0) {
+    $contenedor.addClass("hidden");
+    return;
+  }
+
+  $contenedor.removeClass("hidden");
+  $contenedor.append('<span class="resumen-filtros__etiqueta">Filtros activos:</span>');
+
+  chips.forEach(function (chip) {
+    $contenedor.append(
+      '<span class="chip-filtro-activo">' +
+        '<span><strong>' + chip.etiqueta + ":</strong> " + escaparTextoCatalogo(chip.valor) + "</span>" +
+        '<button type="button" class="chip-filtro-activo__quitar" data-filtro="' + chip.tipo + '" ' +
+                'aria-label="Quitar filtro ' + chip.etiqueta + '">' +
+          '<i class="bi bi-x" aria-hidden="true"></i>' +
+        "</button>" +
+      "</span>"
+    );
+  });
+}
+
+/**
+ * quitarFiltroCatalogo(tipo)
+ * Limpia un único filtro u ordenamiento y vuelve a ejecutar filtrarCatalogo().
+ */
+function quitarFiltroCatalogo(tipo) {
+  if (tipo === "buscador") {
+    document.getElementById("buscador").value = "";
+    $("#avisoBuscador").addClass("hidden").text("");
+  } else if (tipo === "categoria") {
+    document.getElementById("filtroCategoria").value = "";
+  } else if (tipo === "departamento") {
+    document.getElementById("filtroDepartamento").value = "";
+  } else if (tipo === "etiqueta") {
+    document.getElementById("filtroEtiqueta").value = "";
+  } else if (tipo === "orden") {
+    const selectOrden = document.getElementById("ordenCatalogo");
+    if (selectOrden) {
+      selectOrden.value = "";
+    }
+  }
+  filtrarCatalogo();
+}
+
+/**
  * filtrarCatalogo()
- * Lee el texto del buscador y los valores de los 3 selectores,
- * filtra catalogoPiezasCache combinando todos los criterios activos
- * y vuelve a renderizar la galería.
+ * Lee el texto del buscador, los 3 selectores y #ordenCatalogo,
+ * filtra y ordena catalogoPiezasCache sin perder filtros activos,
+ * actualiza los chips y vuelve a renderizar la galería.
  */
 function filtrarCatalogo() {
   const textoBuscado = document.getElementById("buscador").value.trim().toLowerCase();
   const categoriaSeleccionada = document.getElementById("filtroCategoria").value;
   const departamentoSeleccionado = document.getElementById("filtroDepartamento").value;
   const etiquetaSeleccionada = document.getElementById("filtroEtiqueta").value;
+  const selectOrden = document.getElementById("ordenCatalogo");
+  const criterioOrden = selectOrden ? selectOrden.value : "";
 
   const piezasFiltradas = window.catalogoPiezasCache.filter(function (pieza) {
     const nombresEtiquetas = (pieza.etiquetas || []).map(function (t) { return t.nombre; }).join(" ");
@@ -226,7 +382,9 @@ function filtrarCatalogo() {
     return coincideTexto && coincideCategoria && coincideDepartamento && coincideEtiqueta;
   });
 
-  renderizarCatalogo(piezasFiltradas);
+  const piezasOrdenadas = ordenarPiezasCatalogo(piezasFiltradas, criterioOrden);
+  renderizarCatalogo(piezasOrdenadas);
+  renderizarResumenFiltrosActivos();
 }
 
 /**
@@ -282,22 +440,41 @@ document.addEventListener("DOMContentLoaded", function () {
   const selectCategoria = document.getElementById("filtroCategoria");
   const selectDepartamento = document.getElementById("filtroDepartamento");
   const selectEtiqueta = document.getElementById("filtroEtiqueta");
+  const selectOrden = document.getElementById("ordenCatalogo");
+  const contenedorChips = document.getElementById("resumenFiltrosActivos");
   const btnLimpiar = document.getElementById("btnLimpiarFiltros");
 
   // Cargamos colección y filtros desde Supabase (con estado de carga y try/catch)
   cargarCatalogoDesdeSupabase();
 
-  // Eventos nativos de búsqueda instantánea y filtrado combinado
+  // Eventos nativos de búsqueda instantánea, filtrado combinado y ordenamiento
   inputBuscador.addEventListener("input", filtrarCatalogo);
   selectCategoria.addEventListener("change", filtrarCatalogo);
   selectDepartamento.addEventListener("change", filtrarCatalogo);
   selectEtiqueta.addEventListener("change", filtrarCatalogo);
+  if (selectOrden) {
+    selectOrden.addEventListener("change", filtrarCatalogo);
+  }
+
+  // Delegación nativa para quitar cualquier chip de filtro activo con un clic
+  if (contenedorChips) {
+    contenedorChips.addEventListener("click", function (event) {
+      const btnQuitar = event.target.closest(".chip-filtro-activo__quitar");
+      if (btnQuitar) {
+        quitarFiltroCatalogo(btnQuitar.dataset.filtro);
+      }
+    });
+  }
 
   btnLimpiar.addEventListener("click", function () {
     inputBuscador.value = "";
     selectCategoria.value = "";
     selectDepartamento.value = "";
     selectEtiqueta.value = "";
-    renderizarCatalogo(window.catalogoPiezasCache);
+    if (selectOrden) {
+      selectOrden.value = "";
+    }
+    $("#avisoBuscador").addClass("hidden").text("");
+    filtrarCatalogo();
   });
 });

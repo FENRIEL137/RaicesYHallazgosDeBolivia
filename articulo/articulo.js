@@ -195,62 +195,238 @@ function artFormatearFecha(iso) {
   return partes.length === 3 ? partes[2] + "/" + partes[1] + "/" + partes[0] : String(iso || "");
 }
 
+// Claves compartidas en localStorage para respaldo de comentarios y moderación
+const ART_CLAVE_COMENTARIOS_LOCALES = "comentarios_locales_raices";
+const ART_CLAVE_MODERACION_LOCAL = "moderacion_comentarios_raices";
+
+/** Helpers locales para respaldo de comentarios y estados de moderación. */
+function artLeerComentariosLocales() {
+  try {
+    const lista = JSON.parse(localStorage.getItem(ART_CLAVE_COMENTARIOS_LOCALES) || "[]");
+    return Array.isArray(lista) ? lista : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function artGuardarComentarioLocal(comentario) {
+  const lista = artLeerComentariosLocales();
+  lista.push(comentario);
+  localStorage.setItem(ART_CLAVE_COMENTARIOS_LOCALES, JSON.stringify(lista));
+}
+
+function artLeerMapaModeracion() {
+  try {
+    const mapa = JSON.parse(localStorage.getItem(ART_CLAVE_MODERACION_LOCAL) || "{}");
+    return mapa && typeof mapa === "object" ? mapa : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+function artFechaHoyISO() {
+  const h = new Date();
+  return h.getFullYear() + "-" + String(h.getMonth() + 1).padStart(2, "0") + "-" + String(h.getDate()).padStart(2, "0");
+}
+
+/** artModerarComentario(id, estado): permite al administrador aprobar o rechazar comentarios. */
+async function artModerarComentario(idComentario, nuevoEstado) {
+  const sesion = artLeerSesion();
+  if (!sesion || sesion.rol !== "administrador") {
+    artMostrarAlerta("Solo un administrador puede moderar comentarios.");
+    return;
+  }
+
+  const mapa = artLeerMapaModeracion();
+  mapa[String(idComentario)] = nuevoEstado;
+  localStorage.setItem(ART_CLAVE_MODERACION_LOCAL, JSON.stringify(mapa));
+
+  const locales = artLeerComentariosLocales();
+  let cambio = false;
+  locales.forEach(function (c) {
+    if (String(c.id) === String(idComentario)) {
+      c.estado = nuevoEstado;
+      cambio = true;
+    }
+  });
+  if (cambio) {
+    localStorage.setItem(ART_CLAVE_COMENTARIOS_LOCALES, JSON.stringify(locales));
+  }
+
+  if (!isNaN(Number(idComentario)) && typeof SUPABASE_URL !== "undefined") {
+    try {
+      await fetch(
+        SUPABASE_URL + "/rest/v1/comments?id=eq." + encodeURIComponent(idComentario),
+        {
+          method: "PATCH",
+          headers: construirHeadersSupabase(true),
+          body: JSON.stringify({ estado: nuevoEstado })
+        }
+      );
+    } catch (error) {
+      /* si RLS bloquea PATCH, se conserva el estado en localStorage */
+    }
+  }
+
+  await cargarComentarios();
+  artMostrarAlerta(nuevoEstado === "aprobado" ? "Comentario aprobado." : "Comentario rechazado.");
+}
+
+/** artConstruirHTMLComentario(): pinta un comentario o respuesta indentada con rol/moderación. */
+function artConstruirHTMLComentario(c, esAdmin, haySesion, esRespuesta) {
+  const nombre = c.users ? c.users.nombre : (c.nombre_autor || "Visitante del Museo");
+  const rol = c.users ? c.users.rol : (c.rol_autor || "");
+  const estado = c.estado || "aprobado";
+
+  const claseEstado =
+    estado === "aprobado"
+      ? "s2-estado-badge s2-estado-badge--aprobado"
+      : estado === "rechazado"
+        ? "s2-estado-badge s2-estado-badge--rechazado"
+        : "s2-estado-badge s2-estado-badge--pendiente";
+
+  const htmlEstado = esAdmin
+    ? ' <span class="' + claseEstado + '">' + artEscaparHTML(estado) + "</span>"
+    : "";
+
+  const htmlModerar = esAdmin
+    ? '<button type="button" class="art-btn-moderar s2-btn-mod s2-btn-mod--aprobar" data-id="' + c.id + '" data-estado="aprobado">Aprobar</button>' +
+      '<button type="button" class="art-btn-moderar s2-btn-mod s2-btn-mod--rechazar" data-id="' + c.id + '" data-estado="rechazado">Rechazar</button>'
+    : "";
+
+  const htmlResponder = haySesion && !esRespuesta
+    ? '<button type="button" class="art-btn-responder text-xs text-[#C5A059] hover:underline" data-parent-id="' + c.id + '">' +
+        '<i class="bi bi-reply" aria-hidden="true"></i> Responder' +
+      "</button>"
+    : "";
+
+  const htmlFormRespuesta = haySesion && !esRespuesta
+    ? '<form class="art-form-respuesta hidden mt-3 flex flex-col gap-2" data-parent-id="' + c.id + '">' +
+        '<textarea name="respuesta" rows="2" required placeholder="Escribe tu respuesta..." class="control-explora text-sm text-[#1A1A1A]"></textarea>' +
+        '<div class="flex items-center gap-3">' +
+          '<button type="submit" class="btn-dorado !py-1.5 !px-3 !text-xs">Publicar respuesta</button>' +
+          '<button type="button" class="art-btn-cancelar-resp text-xs text-[#E5D3A8] hover:underline">Cancelar</button>' +
+        "</div>" +
+      "</form>"
+    : "";
+
+  const claseBase = esRespuesta
+    ? "comentario-item s2-comentario-oscuro border-l-2 border-[#C5A059] pl-4"
+    : "comentario-item s2-comentario-oscuro";
+
+  return (
+    '<article class="' + claseBase + '">' +
+      '<div class="flex items-center justify-between gap-3 flex-wrap mb-2">' +
+        '<strong class="comentario-item__autor">' + artEscaparHTML(nombre) +
+          (rol === "administrador" ? ' <span class="comentario-item__rol">curador</span>' : "") +
+          htmlEstado +
+        "</strong>" +
+        '<time class="text-xs opacity-70">' + artEscaparHTML(artFormatearFecha(c.created_at)) + "</time>" +
+      "</div>" +
+      '<p class="leading-relaxed">' + artEscaparHTML(c.contenido) + "</p>" +
+      ((htmlResponder || htmlModerar)
+        ? '<div class="mt-3 flex items-center gap-3 flex-wrap">' + htmlResponder + htmlModerar + "</div>"
+        : "") +
+      htmlFormRespuesta +
+    "</article>"
+  );
+}
+
 /**
  * renderizarComentariosArticulo()
- * Pinta los primeros "artVisibles" comentarios y ajusta los botones
- * "Mostrar más comentarios" / "Mostrar menos".
+ * Pinta los comentarios padre (paginados de 3 en 3) junto a sus respuestas
+ * indentadas (parent_id) y controles de moderación si el usuario es administrador.
  */
 function renderizarComentariosArticulo() {
-  const total = artComentarios.length;
-  $("#totalComentarios").text(total);
+  const sesion = artLeerSesion();
+  const esAdmin = Boolean(sesion && sesion.rol === "administrador");
+  const haySesion = Boolean(sesion);
+
+  const padres = artComentarios.filter(function (c) { return !c.parent_id; });
+  const respuestasPorPadre = {};
+  artComentarios.forEach(function (c) {
+    if (c.parent_id) {
+      const clave = String(c.parent_id);
+      if (!respuestasPorPadre[clave]) {
+        respuestasPorPadre[clave] = [];
+      }
+      respuestasPorPadre[clave].push(c);
+    }
+  });
+
+  const totalPadres = padres.length;
+  $("#totalComentarios").text(artComentarios.length);
 
   const $lista = $("#listaComentarios");
 
-  if (total === 0) {
+  if (totalPadres === 0) {
     $lista.html('<p class="italic text-[#E5D3A8]">Aún no hay comentarios aprobados. ¡Sé el primero en comentar!</p>');
     $("#btnMostrarMasComentarios, #btnMostrarMenosComentarios").addClass("hidden");
     return;
   }
 
-  // Paginación nativa: .slice(0, visibles)
-  const visibles = artComentarios.slice(0, artVisibles);
+  // Paginación nativa: .slice(0, visibles) sobre hilos padre
+  const visibles = padres.slice(0, artVisibles);
   let html = "";
-  visibles.forEach(function (c) {
-    const nombre = c.users ? c.users.nombre : "Visitante del Museo";
-    const rol = c.users ? c.users.rol : "";
-    html +=
-      '<article class="comentario-item">' +
-        '<div class="flex items-center justify-between gap-3 mb-2">' +
-          '<strong class="comentario-item__autor">' + artEscaparHTML(nombre) +
-            (rol === "administrador" ? ' <span class="comentario-item__rol">curador</span>' : "") +
-          "</strong>" +
-          '<time class="text-xs opacity-70">' + artEscaparHTML(artFormatearFecha(c.created_at)) + "</time>" +
-        "</div>" +
-        '<p class="leading-relaxed">' + artEscaparHTML(c.contenido) + "</p>" +
-      "</article>";
+  visibles.forEach(function (padre) {
+    html += '<div class="space-y-2">' + artConstruirHTMLComentario(padre, esAdmin, haySesion, false);
+    const respuestas = respuestasPorPadre[String(padre.id)] || [];
+    if (respuestas.length > 0) {
+      html += '<div class="ml-6 space-y-2">';
+      respuestas.forEach(function (resp) {
+        html += artConstruirHTMLComentario(resp, esAdmin, haySesion, true);
+      });
+      html += "</div>";
+    }
+    html += "</div>";
   });
   $lista.html(html);
 
-  // "Mostrar más": solo si aún quedan comentarios por ver
-  $("#btnMostrarMasComentarios").toggleClass("hidden", artVisibles >= total);
+  // "Mostrar más": solo si aún quedan hilos por ver
+  $("#btnMostrarMasComentarios").toggleClass("hidden", artVisibles >= totalPadres);
   // "Mostrar menos": solo si hay más de 3 visibles
   $("#btnMostrarMenosComentarios").toggleClass("hidden", artVisibles <= ART_POR_PAGINA);
 }
 
-/** cargarComentarios(): consulta los comentarios aprobados del artículo (más recientes primero). */
+/** cargarComentarios(): consulta Supabase (con parent_id y estado) + respaldo local. */
 async function cargarComentarios() {
+  const sesion = artLeerSesion();
+  const esAdmin = Boolean(sesion && sesion.rol === "administrador");
+  const mapaModeracion = artLeerMapaModeracion();
+  let lista = [];
+
   try {
-    artComentarios = await supabaseConsultar(
+    const filtroEstado = esAdmin ? "" : "&estado=eq.aprobado";
+    const filas = await supabaseConsultar(
       "comments",
-      "select=id,contenido,created_at,user_id,users(nombre,rol)" +
+      "select=id,parent_id,estado,contenido,created_at,user_id,users(nombre,rol)" +
         "&article_id=eq." + encodeURIComponent(artArticulo.id) +
-        "&estado=eq.aprobado&order=created_at.desc,id.desc"
+        filtroEstado + "&order=created_at.desc,id.desc"
     );
+    lista = filas.map(function (c) {
+      return {
+        ...c,
+        estado: mapaModeracion[String(c.id)] || c.estado || "aprobado"
+      };
+    });
   } catch (error) {
-    console.error("articulo.js: error en comentarios", error);
-    artComentarios = [];
-    artMostrarAlerta("No se pudieron cargar los comentarios.");
+    console.warn("articulo.js: usando respaldo local de comentarios", error);
   }
+
+  // Combinamos comentarios locales ("comentarios_locales_raices") de este artículo
+  artLeerComentariosLocales()
+    .filter(function (c) { return Number(c.article_id) === Number(artArticulo.id); })
+    .forEach(function (c) {
+      lista.unshift({
+        ...c,
+        estado: mapaModeracion[String(c.id)] || c.estado || "aprobado"
+      });
+    });
+
+  artComentarios = esAdmin
+    ? lista
+    : lista.filter(function (c) { return c.estado === "aprobado"; });
+
   renderizarComentariosArticulo();
 }
 
@@ -261,16 +437,48 @@ function actualizarFormularioComentario() {
   $("#avisoLoginArticulo").toggleClass("hidden", haySesion);
 }
 
-/** manejarEnvioComentarioArticulo(event): inserta el comentario en la tabla comments de Supabase. */
-async function manejarEnvioComentarioArticulo(event) {
-  event.preventDefault();
-
+/** artPublicarComentario(texto, parentId): inserta en Supabase con fallback en localStorage. */
+async function artPublicarComentario(texto, parentId) {
   const sesion = artLeerSesion();
   if (!sesion) {
     actualizarFormularioComentario();
     artMostrarAlerta("Debes iniciar sesión para comentar.");
-    return;
+    return false;
   }
+
+  const payload = {
+    article_id: artArticulo.id,
+    user_id: sesion.id,
+    parent_id: parentId ? Number(parentId) || parentId : null,
+    contenido: texto,
+    estado: "aprobado"
+  };
+
+  try {
+    if (typeof payload.parent_id === "string") {
+      throw new Error("Respuesta a comentario local");
+    }
+    await crearComentarioSupabase(payload);
+  } catch (error) {
+    artGuardarComentarioLocal({
+      id: "loc-" + Date.now(),
+      article_id: payload.article_id,
+      user_id: sesion.id,
+      parent_id: payload.parent_id,
+      contenido: payload.contenido,
+      estado: payload.estado,
+      created_at: artFechaHoyISO(),
+      nombre_autor: sesion.nombre,
+      rol_autor: sesion.rol
+    });
+  }
+
+  return true;
+}
+
+/** manejarEnvioComentarioArticulo(event): inserta el comentario raíz en Supabase o respaldo local. */
+async function manejarEnvioComentarioArticulo(event) {
+  event.preventDefault();
 
   const campo = document.getElementById("textoComentarioArticulo");
   const texto = campo.value.trim();
@@ -283,26 +491,19 @@ async function manejarEnvioComentarioArticulo(event) {
   boton.disabled = true;
 
   try {
-    await crearComentarioSupabase({
-      article_id: artArticulo.id,
-      user_id: sesion.id,
-      contenido: texto,
-      estado: "aprobado"
-    });
-
-    campo.value = "";
-    artVisibles = ART_POR_PAGINA;       // el nuevo comentario aparece primero
-    await cargarComentarios();
-    artMostrarAlerta("Tu comentario ha sido publicado.");
-  } catch (error) {
-    console.error("articulo.js: error al comentar", error);
-    artMostrarAlerta("No se pudo publicar el comentario. Intenta nuevamente.");
+    const ok = await artPublicarComentario(texto, null);
+    if (ok) {
+      campo.value = "";
+      artVisibles = ART_POR_PAGINA;
+      await cargarComentarios();
+      artMostrarAlerta("Tu comentario ha sido publicado.");
+    }
   } finally {
     boton.disabled = false;
   }
 }
 
-/** inicializarComentarios(): eventos del bloque desplegable. */
+/** inicializarComentarios(): eventos del bloque desplegable, hilos y moderación. */
 function inicializarComentarios() {
   const btnToggle = document.getElementById("btnToggleComentarios");
 
@@ -327,12 +528,60 @@ function inicializarComentarios() {
   });
 
   document.getElementById("formComentarioArticulo").addEventListener("submit", manejarEnvioComentarioArticulo);
+
+  // Delegación nativa sobre #listaComentarios para responder (parent_id) y moderar (admin)
+  const listaComentarios = document.getElementById("listaComentarios");
+  if (listaComentarios) {
+    listaComentarios.addEventListener("click", function (event) {
+      const btnResp = event.target.closest(".art-btn-responder");
+      if (btnResp) {
+        const $form = $(btnResp).closest(".comentario-item").find(".art-form-respuesta").first();
+        $form.toggleClass("hidden");
+        if (!$form.hasClass("hidden")) {
+          $form.find("textarea").focus();
+        }
+        return;
+      }
+
+      const btnCancel = event.target.closest(".art-btn-cancelar-resp");
+      if (btnCancel) {
+        $(btnCancel).closest(".art-form-respuesta").addClass("hidden");
+        return;
+      }
+
+      const btnMod = event.target.closest(".art-btn-moderar");
+      if (btnMod) {
+        artModerarComentario(btnMod.dataset.id, btnMod.dataset.estado);
+      }
+    });
+
+    listaComentarios.addEventListener("submit", async function (event) {
+      const formResp = event.target.closest(".art-form-respuesta");
+      if (!formResp) {
+        return;
+      }
+      event.preventDefault();
+      const campo = formResp.querySelector('textarea[name="respuesta"]');
+      const texto = campo ? campo.value.trim() : "";
+      if (!texto) {
+        artMostrarAlerta("Escribe una respuesta antes de publicarla.");
+        return;
+      }
+      await artPublicarComentario(texto, formResp.dataset.parentId);
+      await cargarComentarios();
+      artMostrarAlerta("Tu respuesta ha sido publicada.");
+    });
+  }
+
   actualizarFormularioComentario();
 
-  // Si el usuario cierra sesión desde el navbar (botón inyectado por auth.js), actualizamos el formulario
+  // Si el usuario cierra sesión desde el navbar (botón inyectado por auth.js), refrescamos formulario y comentarios
   document.addEventListener("click", function (event) {
     if (event.target.closest("#btnCerrarSesion")) {
-      setTimeout(actualizarFormularioComentario, 0);
+      setTimeout(function () {
+        actualizarFormularioComentario();
+        cargarComentarios();
+      }, 0);
     }
   });
 }

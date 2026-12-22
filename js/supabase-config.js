@@ -275,13 +275,18 @@ async function obtenerEventosSupabase() {
 /**
  * obtenerPaginasSupabase()
  * Consulta todas las páginas informativas publicadas en la tabla `pages`
- * (ej. "acerca-del-museo", "contacto", "privacidad").
+ * filtrando explícitamente `publicado=eq.true` (oculta borradores no publicados).
  */
 async function obtenerPaginasSupabase() {
-  return await supabaseConsultar(
-    "pages",
-    "select=id,slug,titulo,contenido,publicado&publicado=eq.true&order=id.asc"
-  );
+  try {
+    return await supabaseConsultar(
+      "pages",
+      "select=id,slug,titulo,contenido,publicado&publicado=eq.true&order=id.asc"
+    );
+  } catch (error) {
+    console.warn("supabase-config.js: error al consultar páginas publicadas en Supabase.", error);
+    return [];
+  }
 }
 
 /**

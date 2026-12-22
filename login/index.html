@@ -16,11 +16,14 @@
 <!-- data-base-path="../": auth.js usa este prefijo para redirigir a ../index.html -->
 <body class="min-h-screen bg-[#FAF8F5]" data-base-path="../">
 
+  <!-- Enlace de salto para usuarios de teclado/lector de pantalla -->
+  <a href="#formLogin" class="enlace-salto">Saltar al formulario de acceso</a>
+
   <!-- Pantalla dividida: izquierda imagen editorial, derecha formulario -->
   <div class="grid lg:grid-cols-[1.05fr_1fr] min-h-screen">
 
     <!-- ===== LADO IZQUIERDO: fotografía patrimonial + superposición editorial ===== -->
-    <section class="login-portada hidden lg:flex" aria-hidden="false">
+    <section class="login-portada hidden lg:flex" aria-label="Imagen editorial: Puerta del Sol de Tiwanaku">
       <!-- Puerta del Sol de Tiwanaku (Wikimedia Commons, URL verificada HTTP 200).
            Si falla, el onerror la oculta y queda el degradado de respaldo de .login-portada -->
       <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Slune%C4%8Dn%C3%AD_br%C3%A1na_-_Puerta_del_Sol%2C_Tiwanaku_-_panoramio_%281%29.jpg/1280px-Slune%C4%8Dn%C3%AD_br%C3%A1na_-_Puerta_del_Sol%2C_Tiwanaku_-_panoramio_%281%29.jpg"
@@ -31,7 +34,7 @@
       <div class="login-portada__velo"></div>
 
       <!-- Marca arriba a la izquierda -->
-      <a href="../index.html" class="login-portada__marca">Raíces <span>&amp;</span> Hallazgos</a>
+      <a href="../index.html" class="login-portada__marca" aria-label="Raíces y Hallazgos de Bolivia — ir al inicio">Raíces <span>&amp;</span> Hallazgos</a>
 
       <!-- Cita editorial abajo -->
       <div class="login-portada__texto">
@@ -46,38 +49,41 @@
     </section>
 
     <!-- ===== LADO DERECHO: formulario sobre marfil ===== -->
-    <section class="login-panel">
+    <section class="login-panel" role="main" aria-labelledby="tituloLogin">
       <div class="login-panel__interior">
 
-        <a href="../index.html" class="login-volver"><i class="bi bi-arrow-left"></i> Volver a la galería</a>
+        <a href="../index.html" class="login-volver"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a la galería</a>
 
         <header class="login-encabezado">
           <p class="login-encabezado__kicker">Acceso curatorial</p>
-          <h1 class="login-encabezado__titulo">Bienvenido</h1>
+          <h1 id="tituloLogin" class="login-encabezado__titulo">Bienvenido</h1>
           <div class="linea-dorada my-5"></div>
           <p class="login-encabezado__texto">Ingresa para guardar tu recorrido y comentar los hallazgos del museo.</p>
         </header>
 
         <!-- Formulario de acceso (la validación la hace login/auth.js contra Supabase) -->
-        <form id="formLogin" class="login-formulario" novalidate>
+        <form id="formLogin" class="login-formulario" novalidate aria-labelledby="tituloLogin">
           <div class="login-campo">
             <label for="loginEmail" class="login-etiqueta">Correo electrónico</label>
-            <input id="loginEmail" type="email" autocomplete="username" required class="input-login" placeholder="nombre@correo.com">
+            <input id="loginEmail" type="email" autocomplete="username" required aria-required="true" aria-describedby="errorLoginEmail mensajeLogin" class="input-login" placeholder="nombre@correo.com">
+            <p id="errorLoginEmail" class="login-error-campo" role="alert" aria-live="polite"></p>
           </div>
 
           <div class="login-campo">
             <label for="loginPassword" class="login-etiqueta">Contraseña</label>
             <div class="relative">
-              <input id="loginPassword" type="password" autocomplete="current-password" required class="input-login !pr-12" placeholder="Mínimo 6 caracteres">
-              <!-- Botón mostrar/ocultar contraseña -->
-              <button id="btnTogglePassword" type="button" class="btn-ojo" aria-label="Mostrar contraseña" aria-pressed="false">
-                <i class="bi bi-eye"></i>
+              <input id="loginPassword" type="password" autocomplete="current-password" required aria-required="true" aria-describedby="errorLoginPassword ayudaPassword mensajeLogin" class="input-login !pr-12" placeholder="Mínimo 6 caracteres">
+              <!-- Botón mostrar/ocultar contraseña (js/ui-responsivo.js sincroniza ícono, aria-pressed y aria-label) -->
+              <button id="btnTogglePassword" type="button" class="btn-ojo" aria-label="Mostrar contraseña" aria-pressed="false" aria-controls="loginPassword">
+                <i class="bi bi-eye" aria-hidden="true"></i>
               </button>
             </div>
+            <p id="errorLoginPassword" class="login-error-campo" role="alert" aria-live="polite"></p>
+            <p id="ayudaPassword" class="sr-only">La contraseña está oculta. Usa el botón de ojo para mostrarla u ocultarla.</p>
           </div>
 
-          <!-- Mensaje de error o éxito -->
-          <p id="mensajeLogin" class="login-mensaje" role="alert"></p>
+          <!-- Mensaje estructurado (estados: error / advertencia / exito) -->
+          <p id="mensajeLogin" class="login-mensaje" role="alert" aria-live="assertive"></p>
 
           <button type="submit" class="btn-dorado w-full login-boton">Ingresar</button>
         </form>
@@ -130,5 +136,9 @@
   <script src="auth.js"></script>
   <script src="../js/paginas-preferencias.js"></script>
   <script src="../js/sesion-recorrido-s2.js"></script>
+  <!-- Sprint 2 (Nils): refuerzo visual/accesible del botón mostrar/ocultar contraseña -->
+  <script src="../js/ui-responsivo.js"></script>
+  <!-- Sprint 2 (Jorge): validación estructurada de formulario de acceso -->
+  <script src="../js/filtros-validacion.js"></script>
 </body>
 </html>

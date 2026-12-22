@@ -18,7 +18,8 @@
   <!-- Estilos personalizados -->
   <link rel="stylesheet" href="css/estilos.css">
 </head>
-<body>
+<!-- data-base-path="": la ra\u00edz no necesita prefijo (las subcarpetas usan "../") -->
+<body data-base-path="">
 
   <!-- ================= NAVBAR COMPARTIDO (lo inyecta shared/layout.js) ================= -->
   <div id="navbar-container"></div>
@@ -48,42 +49,74 @@
     </section>
 
     <!-- ================= BARRA DE EXPLORACIÓN ================= -->
-    <section id="exploracion" class="bg-[#FAF8F5] border-b border-[#E5E0D8]">
+    <section id="exploracion" class="bg-[#FAF8F5] border-b border-[#E5E0D8]" role="search" aria-labelledby="tituloExploracion">
       <div class="max-w-7xl mx-auto px-4 py-10">
-        <h2 class="fuente-titulo text-3xl mb-1">Explorar la colección</h2>
-        <p class="text-[#5C5852] text-sm mb-6">Busca y combina filtros para encontrar una pieza.</p>
+        <h2 id="tituloExploracion" class="fuente-titulo text-3xl mb-1">Explorar la colección</h2>
+        <p id="ayudaExploracion" class="text-[#5C5852] text-sm mb-6">Busca y combina filtros para encontrar una pieza.</p>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+        <!-- Botón para plegar/desplegar los filtros en móvil (lo controla js/ui-responsivo.js) -->
+        <button id="btnAlternarFiltros" type="button" class="btn-contorno btn-filtros-movil"
+                aria-expanded="true" aria-controls="panelFiltros">
+          <i class="bi bi-funnel" aria-hidden="true"></i> <span>Filtros</span>
+          <i class="bi bi-chevron-up btn-filtros-movil__flecha" aria-hidden="true"></i>
+        </button>
+
+        <div id="panelFiltros" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3" role="group" aria-label="Filtros de la colección">
           <!-- Buscador instantáneo -->
-          <input id="buscador" type="search" placeholder="Buscar hallazgo..." class="control-explora lg:col-span-2" aria-label="Buscar">
+          <input id="buscador" type="search" placeholder="Buscar hallazgo..." class="control-explora lg:col-span-2"
+                 aria-label="Buscar hallazgos por título, sala, departamento o etiqueta" aria-describedby="ayudaExploracion" aria-controls="galeriaHallazgos" autocomplete="off">
           <!-- Filtros (las opciones las llena catalogo.js) -->
-          <select id="filtroCategoria" class="control-explora" aria-label="Sala">
+          <select id="filtroCategoria" class="control-explora" aria-label="Filtrar por sala" aria-controls="galeriaHallazgos">
             <option value="">Todas las salas</option>
           </select>
-          <select id="filtroDepartamento" class="control-explora" aria-label="Departamento">
+          <select id="filtroDepartamento" class="control-explora" aria-label="Filtrar por departamento" aria-controls="galeriaHallazgos">
             <option value="">Todos los departamentos</option>
           </select>
-          <select id="filtroEtiqueta" class="control-explora" aria-label="Etiqueta">
+          <select id="filtroEtiqueta" class="control-explora" aria-label="Filtrar por etiqueta temática" aria-controls="galeriaHallazgos">
             <option value="">Todas las etiquetas</option>
           </select>
         </div>
 
-        <div class="flex items-center justify-between mt-5 text-sm">
-          <p id="contadorHallazgos" class="font-semibold text-[#1A1A1A]">0 piezas exhibidas</p>
-          <button id="btnLimpiarFiltros" type="button" class="btn-contorno !text-[#9E7B36] !border-[#9E7B36] hover:!text-[#0F0F0F]">
-            <i class="bi bi-x-circle"></i> Limpiar filtros
-          </button>
+        <!-- Aviso de validación del buscador (js/filtros-validacion.js) -->
+        <p id="avisoBuscador" class="aviso-buscador hidden" role="status" aria-live="polite"></p>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 mt-5 text-sm">
+          <p id="contadorHallazgos" class="font-semibold text-[#1A1A1A]" role="status" aria-live="polite">0 piezas exhibidas</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Selector de ordenamiento (Sprint 2 — Jorge) -->
+            <label for="ordenCatalogo" class="sr-only">Ordenar resultados</label>
+            <select id="ordenCatalogo" class="control-explora control-orden" aria-label="Ordenar hallazgos" aria-controls="galeriaHallazgos">
+              <option value="">Orden editorial (predeterminado)</option>
+              <option value="titulo-asc">Título (A-Z)</option>
+              <option value="titulo-desc">Título (Z-A)</option>
+              <option value="departamento-asc">Departamento (A-Z)</option>
+              <option value="sala-asc">Sala (A-Z)</option>
+            </select>
+            <!-- Alternar vista de la galería: cuadrícula editorial / lista compacta (js/ui-responsivo.js) -->
+            <button id="btnAlternarVista" type="button" class="btn-contorno btn-vista"
+                    aria-pressed="false" aria-controls="galeriaHallazgos"
+                    aria-label="Cambiar a vista de lista compacta" title="Cambiar a vista de lista compacta">
+              <i class="bi bi-list-ul" aria-hidden="true"></i>
+              <span class="btn-vista__texto">Lista</span>
+            </button>
+            <button id="btnLimpiarFiltros" type="button" class="btn-contorno !text-[#9E7B36] !border-[#9E7B36] hover:!text-[#0F0F0F]" aria-label="Limpiar todos los filtros">
+              <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar filtros
+            </button>
+          </div>
         </div>
+
+        <!-- Resumen interactivo de filtros activos (chips individuales — js/filtros-validacion.js) -->
+        <div id="resumenFiltrosActivos" class="resumen-filtros hidden" role="region" aria-label="Filtros activos"></div>
       </div>
     </section>
 
     <!-- ================= GALERÍA ================= -->
-    <section class="max-w-7xl mx-auto px-4 py-12">
-      <!-- Aquí catalogo.js inyecta las tarjetas -->
-      <div id="galeriaHallazgos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+    <section class="max-w-7xl mx-auto px-4 py-12" aria-label="Colección de hallazgos">
+      <!-- Aquí catalogo.js inyecta las tarjetas (ui-responsivo.js les añade roles/etiquetas accesibles) -->
+      <div id="galeriaHallazgos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8" role="list" aria-label="Lista de hallazgos patrimoniales" aria-live="polite"></div>
 
       <!-- Aviso cuando ningún hallazgo coincide -->
-      <div id="mensajeSinResultados" class="hidden text-center py-20">
+      <div id="mensajeSinResultados" class="hidden text-center py-20" role="status">
         <i class="bi bi-search text-4xl text-[#C5A059]"></i>
         <h3 class="fuente-titulo text-2xl mt-4">Sin resultados</h3>
         <p class="text-[#5C5852] mt-2">Ninguna pieza coincide con tu búsqueda. Prueba con otros filtros.</p>
@@ -118,10 +151,10 @@
   <div id="footer-container"></div>
 
   <!-- ================= ALERTA FLOTANTE ================= -->
-  <div id="alertaSistema" role="alert"></div>
+  <div id="alertaSistema" role="alert" aria-live="assertive"></div>
 
   <!-- ================= MODAL DE FICHA TÉCNICA ================= -->
-  <div id="modalFicha" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+  <div id="modalFicha" role="dialog" aria-modal="true" aria-labelledby="modalTitulo" aria-describedby="modalContenido" aria-hidden="true">
     <div class="caja-modal">
       <div class="grid md:grid-cols-2">
         <!-- Columna de imagen -->
@@ -132,7 +165,7 @@
         <!-- Columna de ficha -->
         <div class="p-6 md:p-8 relative">
           <!-- Acciones superiores derechas: marcador de Mi Recorrido y cierre -->
-          <div class="absolute top-4 right-4 flex items-center gap-2 z-10">
+          <div class="absolute top-4 right-4 flex items-center gap-2 z-10" role="toolbar" aria-label="Acciones de la ficha">
             <button id="btnModalRecorrido" type="button" class="btn-modal-marcador"
                     aria-label="Guardar en Mi Recorrido Cultural"
                     title="Guardar en Mi Recorrido Cultural"
@@ -144,24 +177,25 @@
             </button>
           </div>
           <p id="modalSala" class="text-[#9E7B36] text-xs uppercase tracking-[.25em] mb-2 pr-20"></p>
-          <h2 id="modalTitulo" class="fuente-titulo text-3xl mb-4 pr-20"></h2>
+          <h2 id="modalTitulo" tabindex="-1" class="fuente-titulo text-3xl mb-4 pr-20"></h2>
           <div class="linea-dorada mb-4"></div>
           <!-- Datos técnicos -->
-          <dl class="text-sm grid grid-cols-3 gap-y-2 mb-4">
+          <dl class="text-sm grid grid-cols-3 gap-y-2 mb-4" aria-label="Datos técnicos de la pieza">
             <dt class="text-[#5C5852]">Sala</dt><dd id="modalCategoria" class="col-span-2"></dd>
             <dt class="text-[#5C5852]">Departamento</dt><dd id="modalDepartamento" class="col-span-2"></dd>
             <dt class="text-[#5C5852]">Época</dt><dd id="modalEpoca" class="col-span-2"></dd>
           </dl>
           <p id="modalContenido" class="text-[#1A1A1A] leading-relaxed text-sm mb-4"></p>
           <!-- Botón editorial: lleva a la página completa del artículo (articulo/index.html?id=...) -->
-          <a id="modalVerMas" href="articulo/index.html" class="btn-ver-mas">Ver más <i class="bi bi-arrow-right"></i></a>
-          <div id="modalEtiquetas" class="flex flex-wrap gap-2 mb-6"></div>
+          <a id="modalVerMas" href="articulo/index.html" class="btn-ver-mas" aria-label="Ver más: abrir el artículo completo">Ver más <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+          <div id="modalEtiquetas" class="flex flex-wrap gap-2 mb-6" role="list" aria-label="Etiquetas temáticas"></div>
 
           <!-- Comentarios -->
-          <h3 class="fuente-titulo text-xl mb-3">Comentarios</h3>
-          <div id="listaComentariosModal" class="space-y-3 mb-4 text-sm"></div>
-          <form id="formComentarioModal" class="flex flex-col gap-2">
-            <textarea name="comentario" rows="2" required placeholder="Escribe tu comentario..." class="control-explora"></textarea>
+          <h3 class="fuente-titulo text-xl mb-3" id="tituloComentariosModal">Comentarios</h3>
+          <div id="listaComentariosModal" class="space-y-3 mb-4 text-sm" role="region" aria-labelledby="tituloComentariosModal" aria-live="polite"></div>
+          <form id="formComentarioModal" class="flex flex-col gap-2" aria-label="Escribir un comentario">
+            <label for="textoComentarioModal" class="sr-only">Tu comentario sobre esta pieza</label>
+            <textarea id="textoComentarioModal" name="comentario" rows="2" required placeholder="Escribe tu comentario..." class="control-explora"></textarea>
             <button type="submit" class="btn-dorado self-start">Comentar</button>
           </form>
         </div>
@@ -190,6 +224,10 @@
   <script src="recorrido/recorrido.js"></script>
   <script src="js/paginas-preferencias.js"></script>
   <script src="js/sesion-recorrido-s2.js"></script>
+  <!-- Sprint 2 (Nils): accesibilidad, clases responsivas y alternancia de vista -->
+  <script src="js/ui-responsivo.js"></script>
+  <!-- Sprint 2 (Jorge): ordenamiento, chips de filtros activos y validación -->
+  <script src="js/filtros-validacion.js"></script>
   <!-- layout.js va al final: inyecta navbar/footer y reactiva sesión y contador -->
   <script src="shared/layout.js"></script>
 </body>
