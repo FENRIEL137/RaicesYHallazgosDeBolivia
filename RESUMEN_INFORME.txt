@@ -1,0 +1,213 @@
+================================================================================
+INFORME RESUMEN — RAÍCES Y HALLAZGOS DE BOLIVIA
+Museo Virtual del Patrimonio Boliviano
+================================================================================
+
+1. INFORMACIÓN GENERAL
+--------------------------------------------------------------------------------
+- Nombre del proyecto: Raíces y Hallazgos de Bolivia (Museo Virtual del
+  Patrimonio Boliviano).
+- Contexto académico: Universidad Privada Domingo Savio (UPDS) — Ingeniería de
+  Sistemas — Diseño Web II.
+- Repositorio: https://github.com/FENRIEL137/RaicesYHallazgosDeBolivia.git
+  (rama principal: main).
+- Propósito: Portal web museográfico interactivo dedicado a difundir el
+  patrimonio arqueológico, textil, arquitectónico y la agenda cultural de
+  Bolivia, con gestión de cuentas, recorrido personalizado por usuario y
+  administración de contenidos según rol.
+
+
+2. IDENTIDAD VISUAL Y DISEÑO
+--------------------------------------------------------------------------------
+Inspirado en la estética editorial del Museo del Louvre (louvre.fr/es):
+- Paleta de colores: Negro Museo (#0F0F0F), Marfil (#FAF8F5), Blanco (#FFFFFF),
+  Borde arquitectónico (#E5E0D8), Dorado Louvre (#C5A059, hover #9E7B36 y
+  variante accesible AA #7A5C1F), y tinta neutra (#1A1A1A / #5C5852).
+- Geometría: Esquinas rectas arquitectónicas (border-radius: 0px) en tarjetas,
+  botones, modales y formularios.
+- Tipografía: Playfair Display (títulos serif), Cormorant Garamond (citas y
+  lectura de revista) y Plus Jakarta Sans (interfaz y controles).
+- Iconografía e imágenes: Bootstrap Icons 1.11.3 y fotografías patrimoniales
+  verificadas con respaldo automático (onerror hacia IMAGEN_RESPALDO_MUSEO o
+  degradado curatorial .sin-imagen).
+- Accesibilidad y responsividad: Navegación por teclado (:focus-visible dorado,
+  trampa Tab/Shift+Tab y restauración de foco en modales, atributos ARIA),
+  adaptación a móvil, tablet y escritorio, y soporte para prefers-reduced-motion.
+
+
+3. TECNOLOGÍAS Y ARQUITECTURA
+--------------------------------------------------------------------------------
+Stack Tecnológico:
+- Frontend: HTML5, CSS3 (css/estilos.css), Tailwind CSS (CDN), Bootstrap Icons
+  y Google Fonts.
+- Lógica híbrida (convención del proyecto):
+  * JavaScript nativo (ES6): registro de eventos (addEventListener),
+    validaciones, consumo de API REST con fetch(), filtrado/ordenamiento y
+    persistencia en localStorage.
+  * jQuery 3.7.1: manipulación del DOM (.html(), .text(), .addClass(),
+    .removeClass()) y transiciones suaves (.fadeIn(), .fadeOut(), .fadeToggle(),
+    .slideToggle()).
+- Backend / Base de datos: Supabase (PostgreSQL + API REST /rest/v1/) como
+  fuente única de datos (el antiguo archivo estático js/datos.js fue retirado
+  definitivamente).
+
+Estructura Modular de Carpetas:
+Cada sección funciona como un módulo independiente con su index.html y su .js,
+usando data-base-path="" en la raíz y data-base-path="../" en subcarpetas:
+
+- index.html + js/catalogo.js:
+  Portada editorial, catálogo interactivo de piezas, filtros combinados,
+  ordenamiento, alternancia cuadrícula/lista, ficha modal y gestión admin de
+  artículos.
+- articulo/index.html + articulo/articulo.js:
+  Vista de lectura completa de un artículo (?id=<id>), galería, artículos
+  recomendados en carrusel y comentarios con hilos y moderación.
+- eventos/index.html + eventos/eventos.js:
+  Agenda cultural de Bolivia con filtros por departamento y categoría,
+  ordenamiento, chips removibles, guardado en recorrido, modal de detalle y
+  gestión admin de eventos.
+- recorrido/index.html + recorrido/recorrido.js:
+  Vista "Mi Recorrido Cultural" por usuario con acordeón horizontal (máx. 5
+  tarjetas por fila) para artículos guardados y sección separada de eventos
+  guardados.
+- login/index.html + login/auth.js:
+  Inicio de sesión dividido, validación estructurada, credenciales de prueba
+  desde Supabase, control de sesión en el navbar, menú desplegable de cuenta y
+  modal global de suspensión.
+- registro/index.html + registro/registro.js:
+  Registro de nuevos usuarios con validación de campos, confirmación de
+  contraseña, verificación de nombre activo y correo único en Supabase.
+- cuenta/index.html + cuenta/cuenta.js:
+  Ficha curatorial de la cuenta del usuario autenticado (datos personales, fecha
+  de creación, contadores de artículos, eventos y comentarios, y opción para
+  suspender cuenta).
+- usuarios/index.html + usuarios/usuarios.js:
+  Panel exclusivo de administradores para buscar, filtrar, inspeccionar,
+  suspender/activar cuentas y cambiar roles (usuario / administrador).
+- shared/navbar.html, shared/footer.html, shared/layout.js:
+  Componentes compartidos inyectados dinámicamente con fetch(), resolución
+  automática de rutas (data-href), sección activa, páginas informativas y
+  preferencias en el footer.
+- js/supabase-config.js:
+  Configuración pública (URL + clave anon) y helpers REST (GET, POST, PATCH)
+  para todas las tablas.
+- js/paginas-preferencias.js, js/sesion-recorrido-s2.js, js/ui-responsivo.js,
+  js/filtros-validacion.js:
+  Módulos complementarios de páginas institucionales, preferencias, hilos/notas
+  de recorrido, accesibilidad responsiva y validaciones de entrada.
+
+
+4. BASE DE DATOS EN SUPABASE Y SEGURIDAD
+--------------------------------------------------------------------------------
+El portal utiliza 10 tablas relacionales en PostgreSQL con Row Level Security
+(RLS) habilitado:
+  1. users: usuarios, roles (administrador / usuario), estado (activo) y fecha
+     de creación.
+  2. user_preferences: idioma preferido (es / en) y suscripción a boletín
+     cultural.
+  3. categories: salas temáticas del museo.
+  4. tags: etiquetas temáticas.
+  5. articles: piezas y artículos del catálogo (publicado, deleted_at,
+     category_id, author_id, etc.).
+  6. article_images: imágenes de cada artículo (es_principal, orden, alt_text).
+  7. article_tags: relación muchos a muchos entre artículos y etiquetas.
+  8. comments: comentarios y respuestas en hilo (parent_id) con estados
+     (aprobado, pendiente, rechazado).
+  9. pages: páginas institucionales (Acerca de, Contacto, Privacidad) cargadas
+     en modal editorial desde el footer.
+ 10. events: agenda cultural de Bolivia (fechas, lugar, departamento, categoría,
+     precio, imagen y estado publicado).
+
+Medidas de seguridad:
+- El frontend (js/supabase-config.js) solo incluye la URL pública y la clave
+  anon.
+- Las credenciales administrativas (Management API) residen en .env.local,
+  protegido por .gitignore y nunca versionado en Git.
+- Políticas RLS controlan las operaciones permitidas por tabla (por ejemplo, en
+  users el alta pública exige rol = 'usuario' y activo = true, y la actualización
+  está restringida por columna a activo y rol).
+
+
+5. CÓMO FUNCIONA Y CÓMO SE UTILIZA (GUÍA POR PERFIL)
+--------------------------------------------------------------------------------
+A) Visitante sin sesión:
+   1. Explorar la colección (index.html): búsqueda en tiempo real por texto,
+      filtros combinados de sala, departamento y etiqueta, ordenamiento, chips
+      removibles y alternancia entre cuadrícula y lista compacta.
+   2. Leer fichas y artículos: clic en una tarjeta abre #modalFicha; "Ver más ->"
+      abre el artículo completo (articulo/index.html?id=...) con recomendaciones.
+   3. Consultar la agenda (eventos/index.html): filtros por departamento y tipo,
+      ordenamiento por fecha/título/departamento y detalle en #modalEvento.
+   4. Información institucional: enlaces del footer (Acerca de, Contacto,
+      Privacidad) abren #modalPaginaInformativa desde la tabla pages.
+   5. Registro e ingreso: desde "INGRESAR" en el navbar puede iniciar sesión
+      (login/index.html) o crear una cuenta nueva (registro/index.html).
+
+B) Usuario registrado (rol: "usuario"):
+   Incluye todo lo anterior, más:
+   1. Menú de cuenta en el navbar: el botón "INGRESAR" cambia a "CUENTA" con
+      menú desplegable (Mi cuenta y Cerrar sesión).
+   2. Mi Recorrido Cultural (recorrido/index.html): guardar y quitar artículos y
+      eventos, sincronizados con el contador global #contadorRecorrido y
+      almacenados por usuario en localStorage (mi_recorrido_bolivia_<id> y
+      mi_recorrido_eventos_<id>). Incluye notas personales por pieza en
+      #modalFicha.
+   3. Comentarios en hilo: publicar comentarios y responder a otros (parent_id)
+      en #modalFicha y en articulo/index.html.
+   4. Preferencias de cuenta: configurar idioma (ES/EN) y boletín cultural en
+      user_preferences, reflejado discretamente en el footer.
+   5. Información y suspensión de cuenta (cuenta/index.html): consultar datos,
+      fecha de creación y estadísticas (artículos, eventos y comentarios), y
+      suspender su propia cuenta con doble confirmación (#modalSuspenderCuenta),
+      desactivando el acceso (activo = false) y borrando sus datos locales.
+
+C) Administrador (rol: "administrador"):
+   Incluye todo lo anterior, más controles exclusivos habilitados por
+   esAdminActivo() (body.es-admin):
+   1. Gestión de Artículos (index.html): botón "+ Nuevo artículo", botón Editar
+      en cada tarjeta y en #modalFicha, formulario modal #modalFormArticulo
+      (selectores dinámicos de categories y users, imagen principal en
+      article_images y slug autogenerable), y Desactivar / Reactivar (publicado).
+      Los artículos desactivados aparecen solo para administradores con la
+      insignia "OCULTO".
+   2. Gestión de Eventos (eventos/index.html): botón "+ Nuevo evento", botón
+      Editar en tarjetas y en #modalEvento, formulario modal #modalFormEvento
+      con vista previa de imagen y Desactivar / Reactivar.
+   3. Moderación de comentarios: insignias de estado (aprobado, pendiente,
+      rechazado) y botones para aprobar o rechazar comentarios.
+   4. Gestión de Usuarios (usuarios/index.html): accesible desde "GESTIONAR
+      USUARIOS" en el menú de CUENTA (protegido contra acceso no autorizado).
+      Permite buscar por nombre/correo, filtrar por rol y estado, activar o
+      suspender cuentas y cambiar roles desde la fila o desde
+      #modalDetalleUsuario, con confirmación de seguridad si el administrador
+      intenta suspenderse o quitarse el rol a sí mismo.
+
+
+6. EVOLUCIÓN POR SPRINTS Y TRABAJO FUTURO
+--------------------------------------------------------------------------------
+- Sprint 1: Estética Louvre, migración total de las 10 tablas a Supabase con
+  RLS, imágenes HTTP 200, catálogo, recorrido por usuario, login y vistas
+  modulares (articulo/, eventos/, recorrido/, login/, shared/).
+- Sprint 2: Páginas institucionales, preferencias de usuario, accesibilidad y
+  UI responsiva, ordenamiento/validaciones, comentarios en hilo, moderación por
+  rol y notas de recorrido.
+- Sprint 3 (Cierre oficial): Consolidación arquitectónica sobre los módulos
+  reales, accesibilidad de foco en #modalFicha, verificación de data-base-path,
+  ordenamiento y chips de filtros en catálogo y eventos, y limpieza de CSS.
+- Extensiones Post-Sprint 3: Integración de eventos en Mi Recorrido Cultural
+  (#modalEvento), registro de usuarios (registro/), ficha y suspensión de cuenta
+  (cuenta/), menú desplegable "CUENTA", gestión administrativa de artículos y
+  eventos, y panel de gestión de usuarios (usuarios/).
+- Trabajo futuro recomendado: Migración de la autenticación académica contra la
+  tabla users hacia Supabase Auth (contraseñas cifradas con hash, tokens JWT y
+  políticas RLS basadas en auth.uid()), y sincronización en base de datos del
+  recorrido cultural para acceso multidispositivo.
+
+
+7. REQUISITO DE EJECUCIÓN
+--------------------------------------------------------------------------------
+El proyecto debe ejecutarse a través de un servidor HTTP local (como Laragon,
+por ejemplo http://localhost/RaicesYHallazgosDeBolivia/index.html), ya que la
+carga modular de shared/navbar.html, shared/footer.html y las consultas a
+Supabase utilizan fetch() y no funcionan abriendo los archivos directamente con
+el protocolo file://.

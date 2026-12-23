@@ -15,7 +15,7 @@
    ===================================================================== */
 
 // Claves estandarizadas en localStorage para el módulo de Gabriel (Sprint 2)
-const CLAVE_COMENTARIOS_LOCALES = "comentarios_locales_raices";
+const S2_CLAVE_COMENTARIOS_LOCALES = "comentarios_locales_raices";
 const CLAVE_PREFIJO_NOTAS_RECORRIDO = "mi_recorrido_notas_";
 
 /* =====================================================================
@@ -75,7 +75,7 @@ function s2MostrarAlerta(mensaje) {
 /** s2LeerComentariosLocales(): lee el arreglo guardado en "comentarios_locales_raices". */
 function s2LeerComentariosLocales() {
   try {
-    const crudo = localStorage.getItem(CLAVE_COMENTARIOS_LOCALES);
+    const crudo = localStorage.getItem(S2_CLAVE_COMENTARIOS_LOCALES);
     const lista = crudo ? JSON.parse(crudo) : [];
     return Array.isArray(lista) ? lista : [];
   } catch (error) {
@@ -85,7 +85,7 @@ function s2LeerComentariosLocales() {
 
 /** s2GuardarComentariosLocales(lista): persiste comentarios/estados en localStorage. */
 function s2GuardarComentariosLocales(lista) {
-  localStorage.setItem(CLAVE_COMENTARIOS_LOCALES, JSON.stringify(lista));
+  localStorage.setItem(S2_CLAVE_COMENTARIOS_LOCALES, JSON.stringify(lista));
 }
 
 /**
